@@ -245,7 +245,7 @@
   "Times a month": "Veces al mes",
   "With a price, folksay works out what share of each group's income it would take. No AI is used for that part.": "Con un precio, folksay calcula qué parte del ingreso de cada grupo se llevaría. Para eso no se usa IA.",
   "How much the AI writes": "Cuánto escribe la IA",
-  "Your saved choice": "Tu opción guardada",
+  "Your saved choice (quick, unless you chose another)": "Tu opción guardada (rápido, salvo que hayas elegido otra)",
   "Full: people, specialists and summary (3 requests)": "Completo: personas, especialistas y resumen (3 consultas)",
   "Without the specialists (2 requests, about a third less)": "Sin los especialistas (2 consultas, cerca de un tercio menos)",
   "Quick: short answers, problems and tests (1 request, the cheapest)": "Rápido: respuestas cortas, problemas y pruebas (1 consulta, lo más barato)"

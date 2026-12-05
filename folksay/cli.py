@@ -44,7 +44,12 @@ def _common(p: argparse.ArgumentParser) -> None:
 
 
 def _kwargs(a) -> dict:
-    depth = llm.pick_depth(a.depth or ("lean" if a.no_experts else None))
+    asked = a.depth or ("lean" if a.no_experts else None)
+    depth = llm.pick_depth(asked)
+    if not llm.depth_was_chosen(asked) and not getattr(a, "_told_depth", False):
+        a._told_depth = True
+        print("folksay: quick review (one request to the AI), the default. For specialists and suggested changes "
+              "add --depth full, or choose once with `folksay setup`.", file=sys.stderr)
     return dict(
         mode=a.mode, countries=a.country, zone=a.zone, competitors=a.competitors, use_osm=a.osm, use_map=a.map,
         experts=depth == "full", quick=depth == "quick", price=a.price, times=a.times, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,

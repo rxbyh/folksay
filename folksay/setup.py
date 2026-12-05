@@ -51,12 +51,14 @@ You can change either choice for one run with --model and --effort, or on the pa
 
 DEPTH = """
 How much should the AI write for each review? This is a trade between cost and detail.
-  1) Full. Everyday people, three specialists and a summary: 3 requests to the AI. The default.
-  2) Without the specialists: 2 requests, roughly a third less of your plan or credit.
+  1) Full. Everyday people, three specialists and a summary: 3 requests to the AI.
+  2) Without the specialists: 2 requests, roughly a third less than full.
   3) Quick. Short answers, three problems and three tests in 1 request: the cheapest,
-     roughly 40% of a full review in the one run we measured.
-     You lose the specialists, the suggested changes and where people disagreed.
-The savings are rough: one measurement for quick, an estimate for the other. The table of who could afford your price is
+     roughly 40% of a full review in the one run we measured. The default.
+     You do not get the specialists, the suggested changes or where people disagreed.
+Quick is the default because in our own checks the longer reviews read the figures no better
+than a single question did (docs/checks.md). The savings are rough: one measurement for quick,
+an estimate for the other. The table of who could afford your price is
 worked out without the AI and is the same in all three.
 You can change this for one run with --depth, or on the page.
 """
@@ -125,7 +127,7 @@ def run(ask: Optional[Callable[[str], str]] = None, say: Callable[[str], None] =
         path = llm.save_config("ollama", model)
         say("Saved.")
     say(DEPTH)
-    depth = {"2": "lean", "3": "quick"}.get(ask("Type 1, 2 or 3, or press Enter for 1: ").strip(), "")
+    depth = {"1": "full", "2": "lean"}.get(ask("Type 1, 2 or 3, or press Enter for 3: ").strip(), llm.DEFAULT_DEPTH)
     if depth:
         cfg = llm.load_config()
         path = llm.save_config(cfg.get("backend", ""), cfg.get("model", ""), cfg.get("base_url", ""), cfg.get("effort", ""), depth)

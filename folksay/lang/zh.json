@@ -245,7 +245,7 @@
   "Times a month": "每月次数",
   "With a price, folksay works out what share of each group's income it would take. No AI is used for that part.": "有了价格，folksay 会算出它占每类人收入的比例。这一部分不使用 AI。",
   "How much the AI writes": "AI 写多少内容",
-  "Your saved choice": "你保存的选择",
+  "Your saved choice (quick, unless you chose another)": "你保存的选择（默认为快速，除非你选了别的）",
   "Full: people, specialists and summary (3 requests)": "完整：普通人、专家和总结（3 次请求）",
   "Without the specialists (2 requests, about a third less)": "不要专家（2 次请求，大约少三分之一）",
   "Quick: short answers, problems and tests (1 request, the cheapest)": "快速：简短回答、问题和测试（1 次请求，最省）"

@@ -34,13 +34,20 @@
     <summary data-i18n>Your area and other options (optional)</summary>
     <div class="panel">
       <div class="pair">
-        <label><span data-i18n>What one customer pays each time (US dollars)</span><input id="price" inputmode="decimal" placeholder="6"></label>
+        <label><span data-i18n>What one customer pays each time</span><input id="price" inputmode="decimal" placeholder="6"></label>
         <label><span data-i18n>Times a month</span><input id="times" inputmode="decimal" placeholder="1"></label>
+      </div>
+      <div class="pair">
+        <label><span data-i18n>What rivals charge each time</span><input id="rival" inputmode="decimal"></label>
+        <label><span data-i18n>Prices are in</span>
+          <select id="currency"><option value="usd" data-i18n>US dollars</option><option value="local" data-i18n>The money of the country</option></select></label>
       </div>
       <p class="note" data-i18n>With a price, folksay works out what share of each group's income it would take. No AI is used for that part.</p>
       <label><span data-i18n>Neighbourhood or city</span><input id="zone" dir="auto" data-i18n-ph placeholder="Roma Norte, Mexico City"></label>
       <label class="check"><input id="usemap" type="checkbox"> <span data-i18n>Show my area on a map (uses OpenStreetMap)</span></label>
       <label class="check"><input id="osm" type="checkbox"> <span data-i18n>Also count nearby businesses (experimental)</span></label>
+      <label><span data-i18n>My business is one of these (counts similar places near my area)</span>
+        <select id="kind"><option value="" data-i18n>Not chosen</option><option value="eat" data-i18n>places to eat or drink</option><option value="food" data-i18n>food shops</option><option value="shop" data-i18n>all shops</option><option value="beauty" data-i18n>hair and beauty</option><option value="health" data-i18n>health and pharmacy</option><option value="school" data-i18n>schools and colleges</option><option value="gym" data-i18n>gyms and sports</option><option value="stay" data-i18n>places to stay</option><option value="office" data-i18n>offices</option></select></label>
       <p class="note" data-i18n>Both are off unless you tick them. When on, the place name is sent to OpenStreetMap's public servers. Write a neighbourhood or city, not a home address or a person's name.</p>
       <label><span data-i18n>Who is on the panel</span>
         <select id="where"><option value="all" data-i18n>The whole country</option><option value="city" data-i18n>City people only</option><option value="countryside" data-i18n>Countryside people only</option></select></label>

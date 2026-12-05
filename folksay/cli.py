@@ -25,13 +25,20 @@ def _common(p: argparse.ArgumentParser) -> None:
                         "for an idea that can only reach one of them")
     p.add_argument("--crowd", type=int, nargs="?", const=100, default=0, metavar="N", help="experimental: ask N individual people (default 100), ten per model call, and count their answers")
     p.add_argument("--max-tokens", type=int, default=None, metavar="N", help="with --crowd: stop the crowd before using more than N tokens (default 120000)")
-    p.add_argument("--price", type=float, metavar="USD", help="what one customer would pay each time, in US dollars. folksay then works out, "
+    p.add_argument("--price", type=float, metavar="AMOUNT", help="what one customer would pay each time, in US dollars unless you add --currency local. folksay then works out, "
                    "with no AI involved, what share of each kind of person's income that is and how many adults they are")
     p.add_argument("--times", type=float, default=1, metavar="N", help="with --price: how many times a month one customer would pay (default 1)")
+    p.add_argument("--currency", choices=["usd", "local"], default="usd",
+                   help="the money --price and --rival-price are in: usd (default) or local, the money of the country. Local prices are turned "
+                        "into dollars with the World Bank's average official rate for the latest year, because incomes are in dollars")
+    p.add_argument("--rival-price", type=float, metavar="AMOUNT", help="what competitors charge each time, in the same money as --price. "
+                   "folksay shows how the two compare and who could afford each. No AI, and no business is named")
+    p.add_argument("--kind", choices=list(zone.KINDS), default=None,
+                   help="what sort of place your business is. With --zone, counts similar places near it on OpenStreetMap (turns --osm on)")
     p.add_argument("--depth", choices=list(llm.DEPTHS), default=None,
                    help="how much the AI writes: full = people, specialists and summary (3 model calls); lean = no specialists (2 calls); "
                         "quick = short answers, three problems and three tests (1 call, the cheapest). "
-                        "Default: the one chosen in `folksay setup`, else full")
+                        "Default: the one chosen in `folksay setup`, else quick")
     p.add_argument("--no-experts", action="store_true", help="same as --depth lean")
     p.add_argument("--backend", choices=["auto", "claude", "openai", "ollama", "demo"], default=None,
                    help="which AI to use for this run (default: the one chosen in `folksay setup`). demo gives canned answers")
@@ -52,7 +59,7 @@ def _kwargs(a) -> dict:
               "add --depth full, or choose once with `folksay setup`.", file=sys.stderr)
     return dict(
         mode=a.mode, countries=a.country, zone=a.zone, competitors=a.competitors, use_osm=a.osm, use_map=a.map,
-        experts=depth == "full", quick=depth == "quick", price=a.price, times=a.times, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,
+        experts=depth == "full", quick=depth == "quick", price=a.price, times=a.times, currency=a.currency, rival_price=a.rival_price, kind=a.kind, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,
         lang=a.lang, panel_size=a.people, where=a.where, crowd=a.crowd, token_budget=a.max_tokens,
     )
 

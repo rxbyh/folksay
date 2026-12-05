@@ -6,6 +6,7 @@ does not redistribute the data. Only country-level aggregates are used.
 
 from __future__ import annotations
 
+import datetime
 import json
 import re
 import unicodedata
@@ -75,6 +76,65 @@ def countries(fetch: Optional[Fetcher] = None) -> List[dict]:
     if not out:
         raise DataError("the World Bank API returned no countries")
     cache.put("worldbank", "countries", out)
+    return out
+
+
+# Official exchange rate: local currency units for one US dollar, average of the year. From the
+# same World Bank source as every other figure, so no other service is contacted. It is a yearly
+# average, not today's rate: good enough to place a price against monthly incomes, not to trade.
+RATE = "PA.NUS.FCRF"
+RATE_MAX_AGE = 3  # years
+EURO_AREA = "EMU"
+_EURO = "AUT BEL BGR HRV CYP EST FIN FRA DEU GRC IRL ITA LVA LTU LUX MLT NLD PRT SVK SVN ESP AND MCO SMR MNE XKX"
+_CFA_WEST = "BEN BFA CIV GNB MLI NER SEN TGO"
+_CFA_CENTRAL = "CMR CAF TCD COG GNQ GAB"
+_EC_DOLLAR = "ATG DMA GRD KNA LCA VCT"
+_USD = "USA ECU SLV PAN PRI TLS FSM MHL PLW"
+# ISO 4217 codes, used only to label an amount. A country missing here is shown as "local currency".
+CURRENCY: Dict[str, str] = {
+    **{c: "EUR" for c in _EURO.split()}, **{c: "XOF" for c in _CFA_WEST.split()}, **{c: "XAF" for c in _CFA_CENTRAL.split()},
+    **{c: "XCD" for c in _EC_DOLLAR.split()}, **{c: "USD" for c in _USD.split()},
+    "AFG": "AFN", "ALB": "ALL", "DZA": "DZD", "AGO": "AOA", "ARG": "ARS", "ARM": "AMD", "AUS": "AUD", "AZE": "AZN",
+    "BHS": "BSD", "BHR": "BHD", "BGD": "BDT", "BRB": "BBD", "BLR": "BYN", "BLZ": "BZD", "BTN": "BTN", "BOL": "BOB",
+    "BIH": "BAM", "BWA": "BWP", "BRA": "BRL", "BRN": "BND", "BDI": "BIF", "CPV": "CVE", "KHM": "KHR",
+    "CAN": "CAD", "CHL": "CLP", "CHN": "CNY", "COL": "COP", "COM": "KMF", "COD": "CDF", "CRI": "CRC", "CUB": "CUP",
+    "CZE": "CZK", "DNK": "DKK", "DJI": "DJF", "DOM": "DOP", "EGY": "EGP", "ERI": "ERN", "SWZ": "SZL", "ETH": "ETB",
+    "FJI": "FJD", "GMB": "GMD", "GEO": "GEL", "GHA": "GHS", "GTM": "GTQ", "GIN": "GNF", "GUY": "GYD", "HTI": "HTG",
+    "HND": "HNL", "HKG": "HKD", "HUN": "HUF", "ISL": "ISK", "IND": "INR", "IDN": "IDR", "IRN": "IRR", "IRQ": "IQD",
+    "ISR": "ILS", "JAM": "JMD", "JPN": "JPY", "JOR": "JOD", "KAZ": "KZT", "KEN": "KES", "KOR": "KRW", "KWT": "KWD",
+    "KGZ": "KGS", "LAO": "LAK", "LBN": "LBP", "LSO": "LSL", "LBR": "LRD", "LBY": "LYD", "MAC": "MOP", "MDG": "MGA",
+    "MWI": "MWK", "MYS": "MYR", "MDV": "MVR", "MRT": "MRU", "MUS": "MUR", "MEX": "MXN", "MDA": "MDL", "MNG": "MNT",
+    "MAR": "MAD", "MOZ": "MZN", "MMR": "MMK", "NAM": "NAD", "NPL": "NPR", "NZL": "NZD", "NIC": "NIO", "NGA": "NGN",
+    "MKD": "MKD", "NOR": "NOK", "OMN": "OMR", "PAK": "PKR", "PNG": "PGK", "PRY": "PYG", "PER": "PEN", "PHL": "PHP",
+    "POL": "PLN", "QAT": "QAR", "ROU": "RON", "RUS": "RUB", "RWA": "RWF", "WSM": "WST", "STP": "STN", "SAU": "SAR",
+    "SRB": "RSD", "SYC": "SCR", "SLE": "SLE", "SGP": "SGD", "SLB": "SBD", "SOM": "SOS", "ZAF": "ZAR", "SSD": "SSP",
+    "LKA": "LKR", "SDN": "SDG", "SUR": "SRD", "SWE": "SEK", "CHE": "CHF", "SYR": "SYP", "TJK": "TJS", "TZA": "TZS",
+    "THA": "THB", "TON": "TOP", "TTO": "TTD", "TUN": "TND", "TUR": "TRY", "TKM": "TMT", "UGA": "UGX", "UKR": "UAH",
+    "ARE": "AED", "GBR": "GBP", "URY": "UYU", "UZB": "UZS", "VUT": "VUV", "VEN": "VES", "VNM": "VND", "YEM": "YER",
+    "ZMB": "ZMW", "ZWE": "ZWG", "LIE": "CHF",
+}
+
+
+def exchange_rate(country: dict, fetch: Optional[Fetcher] = None) -> Optional[dict]:
+    """{"per_usd", "year", "code"}: local currency for one US dollar, yearly average.
+    None when the World Bank has no rate for the country. Raises DataError if it cannot be reached."""
+    fetch = fetch or _http_json
+    iso3 = country["iso3"]
+    cached = cache.get("worldbank", f"rate-{iso3}", max_age_days=30)
+    if cached:
+        return cached
+    code = CURRENCY.get(iso3, "")
+    if code == "USD":
+        found = {"value": 1.0, "year": ""}
+    else:
+        # euro countries use the euro-area rate: a country's own series can still be in the money it had before
+        found = _latest(RATE, EURO_AREA if code == "EUR" else iso3, fetch)
+    if not found or not found["value"] > 0:
+        return None
+    if found["year"].isdigit() and int(found["year"]) < datetime.date.today().year - RATE_MAX_AGE:
+        return None  # the latest figure on file can be decades old; that is not a rate to convert with
+    out = {"per_usd": found["value"], "year": found["year"], "code": code}
+    cache.put("worldbank", f"rate-{iso3}", out)
     return out
 
 

@@ -24,6 +24,7 @@ FIGURES = {
     "FX.OWN.TOTL.ZS": (50, "2021"),
     "FX.OWN.TOTL.40.ZS": (35, "2021"),
     "FX.OWN.TOTL.60.ZS": (60, "2021"),
+    "PA.NUS.FCRF": (20, "2025"),  # 20 units of Testland money for one US dollar
 }
 COUNTRIES = [
     {"id": "TST", "iso2Code": "TL", "name": "Testland", "region": {"value": "Nowhere"}},
@@ -39,6 +40,8 @@ def fake_worldbank(url, timeout=20.0, missing=()):
     if code in missing or code not in FIGURES:
         return [{"page": 1}, None]
     value, year = FIGURES[code]
+    if code == "PA.NUS.FCRF":
+        year = str(__import__("datetime").date.today().year - 1)
     return [{"page": 1}, [{"indicator": {"id": code}, "date": year, "value": value}]]
 
 

@@ -175,6 +175,8 @@
     if (n >= 1e6) return units((n / 1e6).toFixed(1), "million");
     return (n >= 1e4 ? Math.round(n / 1000) * 1000 : Math.round(n)).toLocaleString("en-US");
   }
+  const KIND = { eat: "places to eat or drink", food: "food shops", shop: "all shops", beauty: "hair and beauty", health: "health and pharmacy",
+    school: "schools and colleges", gym: "gyms and sports", stay: "places to stay", office: "offices" };
   const money = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
   const BAND = {
     light: "Under 5% of their monthly income: about {n} adults",
@@ -189,6 +191,10 @@
     const box = el("div", "reach");
     box.appendChild(el("h2", null, T("Who could afford it")));
     let lead = T("Worked out by folksay from World Bank figures, with no AI involved. National averages in US dollars: rough, and the same every time you run it.");
+    if (reach.local && reach.local.price && reach.price_usd) {
+      lead += " " + T("{amount} {code} each time is about US${usd}, at the World Bank's average official rate for {year}. A yearly average, not today's rate.",
+        { amount: money(reach.local.price), code: reach.local.code || T("in local money"), usd: money(reach.price_usd), year: reach.local.year || "" });
+    }
     lead += " " + (reach.monthly_cost_usd
       ? T("One customer would pay about US${cost} a month (US${price}, {times} a month).", { cost: money(reach.monthly_cost_usd), price: money(reach.price_usd), times: money(reach.times_per_month) })
       : T("Give a price to see what share of each group's income it would take (--price, or the options on the page)."));
@@ -207,6 +213,36 @@
         : p.monthly_income_usd ? T("{who}: about {n} adults, about US${income} a month each", vars) : T("{who}: about {n} adults", vars);
     });
     if (reach.bands) box.appendChild(el("p", "note", T("The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces.")));
+    return box;
+  }
+
+  // The competition, from the rivals' price and the count of similar places. Arithmetic, no AI.
+  function rivalLines(reach, similar) {
+    const out = [];
+    const rival = reach && reach.rival;
+    if (rival) {
+      const d = rival.difference_pct;
+      const text = d == null ? "Rivals charge about US${rival} each time."
+        : Math.abs(d) < 5 ? "Rivals charge about US${rival} each time, about the same as you."
+        : d > 0 ? "Rivals charge about US${rival} each time: your price is {pct}% higher." : "Rivals charge about US${rival} each time: your price is {pct}% lower.";
+      out.push(T(text, { rival: money(rival.price_usd), pct: d == null ? "" : Math.abs(d) }));
+      if (rival.bands) {
+        const [a, b, c] = rival.bands.map((x) => headCount(x.adults));
+        out.push(T("At their price, about {a} adults would spend under 5% of their income on it, {b} between 5% and 15%, and {c} more than 15%.", { a, b, c }));
+      }
+    }
+    if (similar && similar.count != null) {
+      out.push(T("{n} {kind} counted within {m} m of the centre of your area, from OpenStreetMap. Coverage is uneven, so treat it as a minimum.",
+        { n: similar.count.toLocaleString("en-US"), kind: T(similar.label), m: similar.radius_m }));
+    }
+    return out;
+  }
+  function rivalBlock(lines) {
+    if (!lines.length) return null;
+    const box = el("div", "reach rivals");
+    box.appendChild(el("h2", null, T("What it is up against")));
+    box.appendChild(el("p", "note", T("Worked out by folksay from what you told it, with no AI involved. No business is named or looked up.")));
+    list(box, "ul", lines, (li, x) => { li.textContent = x; });
     return box;
   }
 
@@ -423,7 +459,14 @@
     const d = ev.data;
     switch (ev.type) {
       case "zone": showMap(Object.assign({ typed: req.zone }, d)); break;
-      case "counts": showCounts(d); break;
+      case "counts": {
+        showCounts(d);
+        // the count of places like the owner's own, when they said which kind theirs is
+        const label = KIND[req.kind];
+        const same = label && d.counts[label] != null ? rivalBlock(rivalLines(null, { count: d.counts[label], label, radius_m: d.radius_m })) : null;
+        if (same) bot().appendChild(same);
+        break;
+      }
       case "market": {
         const names = d.markets.map((m) => m.name).join(COMMA());
         const b = say(T("I built a panel of {n} kinds of people from World Bank figures for {names}.", { n: d.people.length, names }));
@@ -436,6 +479,8 @@
         fold.appendChild(el("p", "note", T("National averages. They hide differences inside the country.")));
         const reach = reachBlock(d.people, d.reach);
         if (reach) bot().appendChild(reach);
+        const rivals = rivalBlock(rivalLines(d.reach, null));
+        if (rivals) bot().appendChild(rivals);
         showFacts(d.markets);
         break;
       }
@@ -495,7 +540,8 @@
     let req;
     if (pending) { req = Object.assign({}, pending, { country: value }); pending = null; }
     else {
-      req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, where: $("where").value, crowd: $("crowd").checked, effort: $("effort").value, depth: $("depth").value, price: $("price").value.trim(), times: $("times").value.trim(), osm: $("osm").checked, map: $("usemap").checked || $("osm").checked,
+      req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, where: $("where").value, crowd: $("crowd").checked, effort: $("effort").value, depth: $("depth").value, price: $("price").value.trim(), times: $("times").value.trim(), rival_price: $("rival").value.trim(), currency: $("currency").value, kind: $("kind").value,
+        osm: $("osm").checked || !!$("kind").value, map: $("usemap").checked || $("osm").checked || !!$("kind").value,
               detailLabel: T(DETAIL[mode] || "Detail") };
     }
     $("more").open = false;

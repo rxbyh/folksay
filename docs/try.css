@@ -1,0 +1,30 @@
+:root{--bg:#fdf8f5;--card:#fff;--ink:#1f1d1a;--soft:#6b665e;--line:#eee3dc;--accent:#d93a2b;--tint:#fff0ec;--glow:#ffe3dc;--light:#2e8b57;--heavy:#c98a1b;--out:#d93a2b}
+@media (prefers-color-scheme:dark){:root{--bg:#171614;--card:#201f1c;--ink:#ece8e1;--soft:#a39d92;--line:#33312d;--accent:#ff7a6e;--tint:#33211d;--glow:#3a1f1a;--light:#6fcf97;--heavy:#f2c166;--out:#ff7a6e}}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 420px at 12% -8%,var(--glow),transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 22px}
+.brand{font-weight:800;font-size:1.15rem;letter-spacing:-.02em;display:inline-flex;align-items:center;gap:8px;color:var(--accent);text-decoration:none}
+main{max-width:680px;margin:0 auto;padding:8px 20px 48px}
+h1{font-size:1.7rem;letter-spacing:-.02em;margin:.4em 0 .2em}
+h2{font-size:1.05rem;margin:0 0 .5em}
+.muted,.note{color:var(--soft)}.small{font-size:.84rem}
+form,.reach{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:16px}
+label{display:block;font-size:.88rem;font-weight:600;margin-top:10px}
+label:first-child{margin-top:0}
+input,select{font:inherit;width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+#langs{width:auto;margin:0;font-size:.8rem;font-weight:600;border-radius:99px;padding:4px 10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair label{margin-top:10px}
+button{font:inherit;font-weight:700;margin-top:16px;padding:11px 18px;border:0;border-radius:99px;background:var(--accent);color:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+ul{padding-inline-start:1.2em;margin:.5em 0}
+li{margin:.3em 0}
+.bands{list-style:none;padding:0}
+.bands li{font-weight:700;padding:8px 12px;border-radius:12px;background:var(--tint);border-inline-start:5px solid var(--soft)}
+.bands .light,.rows .light::marker{border-color:var(--light);color:inherit}
+.bands .heavy{border-color:var(--heavy)}.bands .out{border-color:var(--out)}
+.rows .light::marker{color:var(--light)}.rows .heavy::marker{color:var(--heavy)}.rows .out::marker{color:var(--out)}
+.error{color:var(--accent);font-weight:600}
+.about{margin-top:28px}
+a{color:var(--accent);font-weight:700}
+@media (max-width:480px){.pair{grid-template-columns:1fr}}

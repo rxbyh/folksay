@@ -12,6 +12,8 @@ folksay answers as the people who would have to pay for the idea, and shows who 
 folksay "Healthy lunches for offices in Mexico City" --price 6 --times 8
 ```
 
+**Try the part that needs no AI, with nothing to install: [rxbyh.github.io/folksay](https://rxbyh.github.io/folksay/).** Pick a country and a price and see how many adults could afford it.
+
 Give it a price and how often a customer would pay, and before any AI is asked folksay works out, from World Bank figures, what that costs each kind of person as a share of their income and how many adults that is. The same figures every time, with their source. Then the AI writes what those people might say and three tests to run with real ones.
 
 ![A review in the folksay page: an idea and a price are typed, a table shows how many adults could afford it, then come three tests to run with real people and the problems to expect](https://raw.githubusercontent.com/rxbyh/folksay/main/assets/demo.gif)
@@ -62,6 +64,9 @@ The options people use most:
 | --- | --- |
 | `--country` | The country to build the panel from. Repeat it for up to three |
 | `--price 6 --times 8` | What one customer pays each time, in US dollars, and how many times a month. Fills in the table of who could afford it |
+| `--price 120 --currency local` | The price is in the money of the country. It is turned into dollars with the World Bank's average official rate for the latest year |
+| `--rival-price 5` | What competitors charge each time. Shows how your price compares and who could afford theirs. No AI, and no business is named |
+| `--zone "Roma Norte" --kind eat` | Counts places like yours near your area on OpenStreetMap: `eat`, `food`, `shop`, `beauty`, `health`, `school`, `gym`, `stay`, `office` |
 | `--depth full` | How much the AI writes: `full`, `lean` (no specialists) or `quick` (one call) |
 | `--zone`, `--competitors` | Your area and who you compete with, in your own words. Sent to no map service |
 | `-o report.html` | Saves the report as one file (`.html`, `.md` or `.json`) |
@@ -118,7 +123,7 @@ folksay has no server of its own, no account, no analytics and no telemetry. Thi
 | What | Goes to | When |
 | --- | --- | --- |
 | Your idea, your area and your competitors, as text | The AI you chose (nobody, with a local model) | Every review |
-| A country code | The World Bank API | Every review, unless cached |
+| A country code | The World Bank API | Every review, unless cached. The same for an exchange rate with `--currency local`, and for the [try-it page](https://rxbyh.github.io/folksay/), where your browser asks the World Bank directly and nothing you type is sent |
 | The place name you typed | OpenStreetMap's Nominatim search | Only if you turn the map on |
 | A point and a radius | A public Overpass server | Only if you turn area counts on |
 | Map image requests from your browser | OpenStreetMap's tile servers | Only if you turn the map on, in the page |

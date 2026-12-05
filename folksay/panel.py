@@ -186,6 +186,24 @@ def reach_summary(people: List[dict], price: Optional[float], times: float) -> O
     return out
 
 
+def rival_summary(people: List[dict], price: Optional[float], rival_price: Optional[float], times: float) -> Optional[dict]:
+    """What the same people could afford at the price rivals charge, next to the owner's price.
+    Arithmetic only: no model, and nothing about any real business."""
+    if not rival_price:
+        return None
+    out = {"price_usd": rival_price, "monthly_cost_usd": round(rival_price * times, 2), "difference_pct": None, "bands": None}
+    if price:
+        out["difference_pct"] = round(100 * (price - rival_price) / rival_price)
+    counted = [p for p in people if p.get("adults") and p.get("monthly_income_usd")]
+    if counted:
+        def band(p):
+            pct = 100 * rival_price * times / p["monthly_income_usd"]
+            return next(b for b, lo, hi in BANDS if pct >= lo and (hi is None or pct < hi))
+        placed = [(band(p), p["adults"]) for p in counted]
+        out["bands"] = [{"band": b, "from_pct": lo, "to_pct": hi, "adults": sum(n for x, n in placed if x == b)} for b, lo, hi in BANDS]
+    return out
+
+
 def _fmt_num(n: float) -> str:
     if n >= 1e9:
         return f"{n / 1e9:.1f} billion"

@@ -67,6 +67,14 @@ CATEGORIES: Dict[str, str] = {
 }
 
 
+# short names for "my business is one of these", so the count of similar places can be shown on its own
+KINDS: Dict[str, str] = {
+    "eat": "places to eat or drink", "food": "food shops", "shop": "all shops", "beauty": "hair and beauty",
+    "health": "health and pharmacy", "school": "schools and colleges", "gym": "gyms and sports",
+    "stay": "places to stay", "office": "offices",
+}
+
+
 class ZoneError(RuntimeError):
     pass
 

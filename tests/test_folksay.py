@@ -1056,3 +1056,140 @@ def test_checks_flaw_leaves_out_a_country_with_a_gap_in_its_figures(tmp_path, mo
     state = json.loads(out.read_text(encoding="utf-8"))
     assert state["valid"]["b1"]["real"] is None and "no figure for" in state["valid"]["b1"]["found"]
     assert not backend.seen and not state["runs"]
+
+
+# --- price in local money, what rivals charge, and places like yours -------------------------
+
+def test_price_in_local_money_is_turned_into_dollars_in_code(backend):
+    result = rv.review("Lunches in Testland", backend=backend, use_cache=False, price=120, times=20, currency="local", rival_price=100)
+    reach = result["reach"]
+    assert reach["price_usd"] == 6 and reach["monthly_cost_usd"] == 120
+    assert reach["local"]["price"] == 120 and reach["local"]["per_usd"] == 20 and reach["local"]["code"] == ""
+    assert reach["rival"]["price_usd"] == 5 and reach["rival"]["difference_pct"] == 20
+    assert sum(b["adults"] for b in reach["rival"]["bands"]) == sum(b["adults"] for b in reach["bands"])
+    people = next(p for tag, _s, p in backend.seen if tag == "people")
+    assert "120 in local money (about US$6.00) each time" in people and "WHAT RIVALS CHARGE" in people and "US$5 each time" in people
+    assert not any("Competition was not looked at" in w for w in result["warnings"])  # the owner said what rivals charge
+    md = report.to_markdown(result)
+    assert "120 in local money each time is about US$6, at the World Bank's average official rate" in md
+    assert "## What it is up against" in md and "your price is 20% higher" in md and "At their price, about" in md
+    assert md.index("## Who could afford it") < md.index("## What it is up against") < md.index("## Three tests")
+    html = report.to_html(result)
+    assert "What it is up against" in html and "20% higher" in html
+    es = report.to_markdown({**result, "lang": "es"})
+    assert "Contra qué compite" in es and "tu precio es 20% más alto" in es and "en moneda local" in es
+
+
+def test_local_money_fails_softly(backend, monkeypatch):
+    old = lambda url, timeout=20.0: [{"page": 1}, [{"date": "1974", "value": 3.0}]] if "PA.NUS.FCRF" in url else fake_worldbank(url, timeout)  # noqa: E731
+    monkeypatch.setattr(worldbank, "_http_json", old)
+    result = rv.review("Lunches in Testland", backend=backend, use_cache=False, price=120, currency="local")
+    assert result["reach"]["price_usd"] is None and result["reach"]["local"] is None  # a rate from 1974 is not used
+    assert any("no exchange rate for Testland" in w for w in result["warnings"])
+    monkeypatch.setattr(worldbank, "_http_json", lambda url, timeout=20.0: fake_worldbank(url, timeout))
+    both = rv.review("Lunches", countries=["Testland", "Egypt"], backend=backend, use_cache=False, price=120, currency="local")
+    assert both["reach"]["price_usd"] is None and any("needs one country" in w for w in both["warnings"])
+    # in dollars nothing is asked of the exchange rate at all
+    monkeypatch.setattr(worldbank, "exchange_rate", lambda *a, **k: pytest.fail("asked for a rate"))
+    assert rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6)["reach"]["price_usd"] == 6
+
+
+def test_exchange_rate_knows_the_euro_and_the_dollar():
+    seen = []
+
+    def fetch(url, timeout=20.0):
+        seen.append(url)
+        return fake_worldbank(url, timeout)
+
+    rate = worldbank.exchange_rate({"iso3": "DEU", "name": "Germany"}, fetch)
+    assert rate["code"] == "EUR" and "/country/EMU/" in seen[-1]  # the euro-area rate, not a rate in the money it had before
+    assert worldbank.exchange_rate({"iso3": "ECU", "name": "Ecuador"}, fetch) == {"per_usd": 1.0, "year": "", "code": "USD"}
+    assert len(seen) == 1
+    assert worldbank.exchange_rate({"iso3": "MEX", "name": "Mexico"}, fetch)["code"] == "MXN"
+    assert all(len(code) == 3 and code.isupper() for code in worldbank.CURRENCY.values())
+
+
+def test_kind_counts_places_like_yours(backend, monkeypatch, tmp_path):
+    fake_osm = zone._polite_request  # the offline fixture
+    result = rv.review("Lunches in Testland", zone="Old Town", kind="eat", backend=backend, use_cache=False)
+    assert result["similar"] == {"kind": "eat", "label": "places to eat or drink", "count": 0, "radius_m": zone.RADIUS_M}
+    gyms = rv.review("A gym in Testland", zone="Old Town", kind="gym", backend=backend, use_cache=False)
+    assert gyms["similar"]["count"] == 18
+    md = report.to_markdown(gyms)
+    assert "18 gyms and sports counted within 800 m" in md and "treat it as a minimum" in md
+    assert not any("Competition was not looked at" in w for w in gyms["warnings"])
+    assert set(zone.KINDS.values()) == set(zone.CATEGORIES)
+
+    def busy(req, timeout):
+        if "nominatim" in req.full_url:
+            return fake_osm(req, timeout)
+        raise zone.ZoneError("busy")
+
+    monkeypatch.setattr(zone, "_polite_request", busy)
+    monkeypatch.setenv("FOLKSAY_CACHE_DIR", str(tmp_path / "empty"))  # no count kept from before
+    soft = rv.review("A cafe in Testland", zone="Old Town", kind="eat", backend=backend, use_cache=False)
+    assert soft["similar"] is None and any("without area counts" in w for w in soft["warnings"]) and soft["report"]["blockers"]
+    assert rv.review("A cafe in Testland", kind="nonsense", backend=backend, use_cache=False)["similar"] is None
+
+
+def test_cli_passes_money_rivals_and_kind(monkeypatch, capsys):
+    seen = {}
+    real = rv.review
+    monkeypatch.setattr(rv, "review", lambda *a, **k: seen.update(k) or real(*a, **k))
+    assert cli.main(["Lunches in Testland", "--backend", "demo", "--price", "120", "--currency", "local", "--rival-price", "100", "--times", "20"]) == 0
+    assert (seen["currency"], seen["rival_price"], seen["kind"]) == ("local", 100.0, None)
+    assert "What it is up against" in capsys.readouterr().out
+
+
+# --- docs/: the page that needs nothing installed ---------------------------------------------
+
+def _docs():
+    return Path(__file__).resolve().parent.parent / "docs"
+
+
+def test_try_page_words_are_up_to_date():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build_try", _docs().parent / "tools" / "build_try.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    assert (_docs() / "i18n.js").read_text(encoding="utf-8") == build.text(), "run: python tools/build_try.py"
+    page = (_docs() / "index.html").read_text(encoding="utf-8")
+    script = (_docs() / "try.js").read_text(encoding="utf-8")
+    assert "connect-src https://api.worldbank.org;" in page and "innerHTML" not in script  # one outside address, and no markup from data
+    words = set(re.findall(r'data-i18n>([^<]+)<', page)) | set(re.findall(r'T\("((?:[^"\\]|\\.)+)"', script))
+    for code, table in i18n.TABLES.items():
+        missing = sorted(w for w in words if w not in table["strings"] and w not in ("million", "billion"))
+        assert not missing, (code, missing)
+
+
+def test_try_page_does_the_same_sums_as_the_program(tmp_path):
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    sheet = worldbank.market_sheet(TESTLAND)
+    cases = [("all", 6, 20, 5), ("city", 6, 20, None), ("countryside", None, 1, 4), ("all", 0.37, 3, 0.11)]
+    expected = []
+    for where, price, times, rival in cases:
+        people = panel.build_panel(sheet, panel.MAX_TYPES, where)
+        panel.reach(people, sheet, price * times if price else None)
+        slim = [{k: p.get(k) for k in ("key", "short", "weight", "monthly_income_usd", "adults", "cost_pct", "band")} for p in people]
+        expected.append({"people": slim, "summary": panel.reach_summary(people, price, times), "rival": panel.rival_summary(people, price, rival, times)})
+    js = """
+const c = require(process.argv[2]);
+const fig = JSON.parse(process.argv[3]), cases = JSON.parse(process.argv[4]);
+console.log(JSON.stringify(cases.map(([where, price, times, rival]) => {
+  const people = c.buildPanel(fig, where);
+  c.reach(people, fig, price ? price * times : null);
+  const slim = people.map((p) => ({ key: p.key, short: p.short, weight: p.weight, monthly_income_usd: p.monthly_income_usd, adults: p.adults, cost_pct: p.cost_pct, band: p.band }));
+  return { people: slim, summary: c.summary(people, price, times), rival: c.rival(people, price, rival, times) };
+})));
+"""
+    runner = tmp_path / "run.js"
+    runner.write_text(js, encoding="utf-8")
+    out = subprocess.run([node, str(runner), str(_docs() / "try.js"), json.dumps(sheet["figures"]), json.dumps(cases)],
+                         capture_output=True, text=True, timeout=30, check=True).stdout
+    assert json.loads(out) == json.loads(json.dumps(expected))

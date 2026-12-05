@@ -35,6 +35,16 @@ BAND = {
     "heavy": "Between 5% and 15% of their monthly income: about {n} adults",
     "out": "Over 15% of their monthly income: about {n} adults",
 }
+LOCAL = "{amount} {code} each time is about US${usd}, at the World Bank's average official rate for {year}. A yearly average, not today's rate."
+LOCAL_MONEY = "in local money"
+RIVALS = "What it is up against"
+RIVALS_NOTE = "Worked out by folksay from what you told it, with no AI involved. No business is named or looked up."
+RIVAL_HIGHER = "Rivals charge about US${rival} each time: your price is {pct}% higher."
+RIVAL_LOWER = "Rivals charge about US${rival} each time: your price is {pct}% lower."
+RIVAL_SAME = "Rivals charge about US${rival} each time, about the same as you."
+RIVAL_ONLY = "Rivals charge about US${rival} each time."
+RIVAL_BANDS = "At their price, about {a} adults would spend under 5% of their income on it, {b} between 5% and 15%, and {c} more than 15%."
+SIMILAR = "{n} {kind} counted within {m} m of the centre of your area, from OpenStreetMap. Coverage is uneven, so treat it as a minimum."
 BAND_NOTE = "The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces."
 TALLY = "Tick a box for each person you ask. Fill it in when they give the answer that changes the plan."
 TYPICAL = "Problems of the kind that stop businesses like this one. They are not a forecast."
@@ -125,6 +135,9 @@ class _Words:
         n = lambda v: i18n.number(v, self.lang)  # noqa: E731
         g = lambda v: f"{v:,.2f}".rstrip("0").rstrip(".")  # noqa: E731
         lead = [self(REACH_NOTE)]
+        loc = r.get("local")
+        if loc and loc.get("price") and r.get("price_usd"):
+            lead.append(self(LOCAL, amount=g(loc["price"]), code=loc.get("code") or self(LOCAL_MONEY), usd=g(r["price_usd"]), year=loc.get("year") or ""))
         if r.get("monthly_cost_usd"):
             lead.append(self(REACH_COST, cost=g(r["monthly_cost_usd"]), price=g(r["price_usd"]), times=g(r["times_per_month"])))
         else:
@@ -145,6 +158,24 @@ class _Words:
         if bands:
             bands.append(self(BAND_NOTE))
         return lead, rows, bands
+
+    def rivals(self) -> List[str]:
+        """Lines on the competition, from the rivals' price and the count of similar places. No model."""
+        out = []
+        n = lambda v: i18n.number(v, self.lang)  # noqa: E731
+        g = lambda v: f"{v:,.2f}".rstrip("0").rstrip(".")  # noqa: E731
+        rival = (self.r.get("reach") or {}).get("rival")
+        if rival:
+            d = rival.get("difference_pct")
+            text = RIVAL_ONLY if d is None else RIVAL_SAME if abs(d) < 5 else RIVAL_HIGHER if d > 0 else RIVAL_LOWER
+            out.append(self(text, rival=g(rival["price_usd"]), pct=abs(d) if d is not None else ""))
+            if rival.get("bands"):
+                a, b, c = (x["adults"] for x in rival["bands"])
+                out.append(self(RIVAL_BANDS, a=n(a), b=n(b), c=n(c)))
+        s = self.r.get("similar")
+        if s and s.get("count") is not None:
+            out.append(self(SIMILAR, n=f"{s['count']:,}", kind=self(s["label"]), m=s["radius_m"]))
+        return out
 
     def basis(self, item: dict) -> str:
         if item.get("basis") == "data" and item.get("evidence"):
@@ -195,6 +226,9 @@ def to_markdown(result: dict) -> str:
     if rows:
         L += [f"## {_(REACH)}", "", f"_{' '.join(lead)}_", ""] + [f"- {x}" for x in bands[:-1]]
         L += ([""] if bands else []) + [f"- {x}" for x in rows] + ([""] + [f"_{bands[-1]}_"] if bands else []) + [""]
+    rivals = _.rivals()
+    if rivals:
+        L += [f"## {_(RIVALS)}", "", f"_{_(RIVALS_NOTE)}_", ""] + [f"- {x}" for x in rivals] + [""]
     # the tests come before the problems: they are what the owner can act on this week
     if r["tests"]:
         L += [f"## {_('Three tests for this week')}", "", f"_{_(TALLY)}_", ""]
@@ -307,6 +341,9 @@ def to_html(result: dict) -> str:
         H.append("<ul>" + "".join(f"<li>{e(x)}</li>" for x in rows) + "</ul>")
         if bands:
             H.append(f"<p class='note'>{e(bands[-1])}</p>")
+    rivals = _.rivals()
+    if rivals:
+        H.append(f"<h2>{e(_(RIVALS))}</h2><p class='note'>{e(_(RIVALS_NOTE))}</p><ul>" + "".join(f"<li>{e(x)}</li>" for x in rivals) + "</ul>")
     if r["tests"]:
         H.append(f"<h2>{e(_('Three tests for this week'))}</h2><p class='note'>{e(_(TALLY))}</p><ol class='kit'>")
         H += [

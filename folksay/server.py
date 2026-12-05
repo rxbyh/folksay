@@ -163,6 +163,9 @@ def make_handler(port: int, backend_name, model):
                     quick=depth == "quick",
                     price=num("price"),
                     times=num("times") or 1,
+                    currency="local" if s("currency") == "local" else "usd",
+                    rival_price=num("rival_price"),
+                    kind=s("kind"),
                     backend=llm.pick_backend(backend_name, model, s("effort")),
                     on_event=emit,
                     # an English page does not force English answers: like the command line, the

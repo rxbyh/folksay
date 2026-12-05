@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.worldbank.org; base-uri 'none'; form-action 'none'">
+<title>folksay: who could afford your price?</title>
+<meta name="description" content="Pick a country and a price and see how many adults could afford it, from World Bank figures. No AI, no account, nothing to install.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="try.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="https://github.com/rxbyh/folksay"><img src="favicon.svg" alt="" width="26" height="26">folksay</a>
+  <select id="langs" aria-label="Language"></select>
+</header>
+<main>
+  <h1 data-i18n>Who could afford your price?</h1>
+  <p class="muted" data-i18n>Pick a country and a price. The table is worked out in your browser from World Bank figures. No AI, no account, nothing to install.</p>
+  <form id="form" autocomplete="off">
+    <label><span data-i18n>Country</span><select id="country" required></select></label>
+    <div class="pair">
+      <label><span data-i18n>What one customer pays each time</span><input id="price" inputmode="decimal" placeholder="6"></label>
+      <label><span data-i18n>Times a month</span><input id="times" inputmode="decimal" placeholder="1"></label>
+    </div>
+    <div class="pair">
+      <label><span data-i18n>What rivals charge each time</span><input id="rival" inputmode="decimal"></label>
+      <label><span data-i18n>Prices are in</span>
+        <select id="currency"><option value="usd" data-i18n>US dollars</option><option value="local" data-i18n>The money of the country</option></select></label>
+    </div>
+    <label><span data-i18n>Who is on the panel</span>
+      <select id="where"><option value="all" data-i18n>The whole country</option><option value="city" data-i18n>City people only</option><option value="countryside" data-i18n>Countryside people only</option></select></label>
+    <button id="go" type="submit" disabled data-i18n>Show who could afford it</button>
+  </form>
+  <section id="out" aria-live="polite"></section>
+  <section class="about">
+    <p data-i18n>This is the part of folksay that needs no AI. The full tool also asks simulated everyday people what would stop them, and gives you three tests to run with real people this week. It is free and runs on your own computer.</p>
+    <p><a href="https://github.com/rxbyh/folksay#readme" data-i18n>Get folksay</a></p>
+    <p class="note small" data-i18n>Nothing you type is sent anywhere. Your browser asks the World Bank's public server for the figures of the country you pick, and that is all.</p>
+    <p class="note small" data-i18n>National averages are rough and hide differences inside a country. Nothing here predicts success or replaces talking to customers.</p>
+  </section>
+</main>
+<script src="i18n.js"></script>
+<script src="try.js"></script>
+</body>
+</html>

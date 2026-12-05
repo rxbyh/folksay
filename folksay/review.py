@@ -238,10 +238,23 @@ def review(
     price: Optional[float] = None,
     times: float = 1,
     quick: bool = False,
+    currency: str = "usd",
+    rival_price: Optional[float] = None,
+    kind: Optional[str] = None,
 ) -> dict:
     """price, times: what one customer would pay each time, in US dollars, and how many times
     a month. With them, folksay works out in code, with no model, what the plan would cost each
     kind of person as a share of their income, and how many adults that is.
+
+    currency: "usd" (default) or "local". With "local", price and rival_price are in the money
+    of the one country reviewed, and are turned into US dollars with the World Bank's official
+    yearly average rate, because the income figures are in dollars.
+
+    rival_price: what competitors charge each time, in the same money as price. folksay then
+    shows, in code, how the two prices compare and who could afford each. No business is named.
+
+    kind: one of zone.KINDS ("eat", "gym"...): which sort of place the business is. With an area,
+    the count of similar places near it (OpenStreetMap, counts only) is shown on its own.
 
     quick: the whole review in one model call: short answers, three problems, three tests. No
     specialists, improvements or disagreements. Not used with a crowd.
@@ -282,6 +295,15 @@ def review(
         price = None
     if not 0 < times <= 100:
         times = 1.0
+    try:
+        rival_price = float(rival_price) if rival_price not in (None, "") else None
+    except (TypeError, ValueError):
+        rival_price = None
+    if rival_price is not None and not 0 < rival_price <= 1_000_000_000:
+        rival_price = None
+    kind = kind if kind in zone_mod.KINDS else None
+    if kind:
+        use_osm = True  # asking for the count of similar places is asking for the count
 
     geo = None
     zone = _clip(zone, 200)
@@ -303,6 +325,26 @@ def review(
     size = max(4, min(int(panel_size), panel.MAX_DETAILED))
     per_country = max(4, size // len(found))
     sheets, people, market_blocks = [], [], []
+    local = None
+    if currency == "local" and (price or rival_price):
+        # incomes are in US dollars, so a price in local money has to be turned into dollars first
+        rate, why = None, ""
+        if len(found) > 1:
+            why = _("A price in local money needs one country, and this review has several. Give the price in US dollars.")
+        else:
+            try:
+                rate = worldbank.exchange_rate(found[0])
+            except worldbank.DataError:
+                rate = None
+            if not rate:
+                why = _("The World Bank has no exchange rate for {country} right now, so the price in local money could not be used. Give it in US dollars.").format(country=found[0]["name"])
+        if rate:
+            local = {"price": price, "rival_price": rival_price, "per_usd": rate["per_usd"], "year": rate["year"], "code": rate["code"]}
+            price = price / rate["per_usd"] if price else None
+            rival_price = rival_price / rate["per_usd"] if rival_price else None
+        else:
+            warnings.append(why)
+            price = rival_price = None
     for c in found:
         sheet = worldbank.market_sheet(c)
         group = panel.build_panel(sheet, per_country, where)
@@ -324,13 +366,20 @@ def review(
     market = "\n\n".join(market_blocks)
     if price:
         # the model must know the price itself, not only what it adds up to in a month
-        market += (f"\n\nPRICE, as given by the owner: US${price:g} each time, {times:g} time{'s' if times != 1 else ''} a month, "
-                   f"so about US${price * times:g} a month for one customer. Treat it as part of the plan.")
+        own = f"{local['price']:g} {local['code'] or 'in local money'} (about US${price:.2f})" if local else f"US${price:g}"
+        market += (f"\n\nPRICE, as given by the owner: {own} each time, {times:g} time{'s' if times != 1 else ''} a month, "
+                   f"so about US${price * times:.4g} a month for one customer. Treat it as part of the plan.")
+    if rival_price:
+        market += (f"\nWHAT RIVALS CHARGE, as given by the owner: about US${rival_price:.4g} each time. "
+                   "Do not name or guess at any real business.")
     markets_public = [
         {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
          "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets
     ]
     reach = panel.reach_summary(people, price, times)
+    if reach is not None:
+        reach["local"] = local
+        reach["rival"] = panel.rival_summary(people, price, rival_price, times)
     emit("market", {"markets": markets_public, "people": people, "reach": reach})
 
     counts = None
@@ -342,6 +391,10 @@ def review(
             warnings.append(_("The review went ahead without area counts.") + " " + _(str(exc)))
     elif use_osm:
         warnings.append(_("Area counts need a neighbourhood or city that OpenStreetMap can find."))
+    similar = None
+    if kind and counts:
+        label = zone_mod.KINDS[kind]
+        similar = {"kind": kind, "label": label, "count": counts["counts"].get(label), "radius_m": counts["radius_m"]}
 
     notes = []
     if zone:
@@ -349,7 +402,7 @@ def review(
     competitors = _clip(competitors, 600)
     if competitors:
         notes.append(f"Competitors the owner already knows about: {competitors}")
-    else:
+    elif not rival_price and not similar:
         # the look-back test: closures caused by bigger rivals were the ones a review never named
         warnings.append(_("Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them."))
     context = ""
@@ -508,6 +561,7 @@ def review(
         "zone_text": zone,
         "competitors": competitors,
         "counts": counts,
+        "similar": similar,
         "people": voices,
         "reach": reach,
         "depth": "quick" if quick else ("full" if experts else "lean"),

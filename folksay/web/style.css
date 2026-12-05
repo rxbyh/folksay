@@ -99,7 +99,7 @@ details.fold summary,#more summary{cursor:pointer;color:var(--soft);font-size:.8
 #advanced{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
 .yr{font-weight:400;color:var(--soft);font-size:.78rem}
 
-#effortrow select,#where,#depth{font:inherit;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+#effortrow select,#where,#depth,#currency,#kind{font:inherit;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 @media (max-width:600px){header{padding:10px 14px;gap:10px;align-items:center}#backend{display:none}}
 [hidden]{display:none!important}
 .findout{display:inline-block;margin:.1em 0 .3em;font-size:.78rem;font-weight:600;color:var(--soft);border:1px dashed var(--line);border-radius:99px;padding:1px 10px}

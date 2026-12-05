@@ -248,7 +248,7 @@ def test_server_streams_a_review(live_server):
     assert urllib.request.urlopen(live_server + "/vendor/leaflet/leaflet.js", timeout=5).status == 200
     resp = urllib.request.urlopen(live_server + "/favicon.svg", timeout=5)
     assert resp.headers["Content-Type"] == "image/svg+xml" and b"<svg" in resp.read()
-    lines = [json.loads(x) for x in _post(live_server + "/api/review", {"text": "Lunches in Testland", "zone": "Old Town", "osm": True}).splitlines()]
+    lines = [json.loads(x) for x in _post(live_server + "/api/review", {"text": "Lunches in Testland", "zone": "Old Town", "osm": True, "depth": "full"}).splitlines()]
     kinds = [x["type"] for x in lines]
     assert kinds[0] == "zone" and kinds[-1] == "result" and {"market", "counts", "people", "experts", "report"} <= set(kinds)
     html = _post(live_server + "/api/report", lines[-1]["data"])
@@ -926,11 +926,14 @@ def test_depth_comes_from_the_flag_then_the_saved_choice(capsys, monkeypatch):
     real = rv.review
     monkeypatch.setattr(rv, "review", lambda *a, **k: seen.append((k["experts"], k["quick"], k["price"], k["times"])) or real(*a, **k))
     assert cli.main(["Lunches in Testland", "--backend", "demo", "--price", "6", "--times", "8"]) == 0
+    assert "quick review (one request to the AI), the default" in capsys.readouterr().err  # nobody chose: it says so
     assert cli.main(["Lunches in Testland", "--backend", "demo", "--no-experts"]) == 0
-    llm.save_config("demo", depth="quick")
+    llm.save_config("demo", depth="full")
     assert cli.main(["Lunches in Testland"]) == 0
-    assert cli.main(["Lunches in Testland", "--depth", "full"]) == 0
-    assert seen == [(True, False, 6.0, 8.0), (False, False, None, 1), (False, True, None, 1), (True, False, None, 1)]
+    assert "the default" not in capsys.readouterr().err
+    assert cli.main(["Lunches in Testland", "--depth", "quick"]) == 0
+    assert seen == [(False, True, 6.0, 8.0), (False, False, None, 1), (True, False, None, 1), (False, True, None, 1)]
+    assert cli.main(["Lunches in Testland", "--price", "6"]) == 0
     assert "Who could afford it" in capsys.readouterr().out
 
 
@@ -1043,3 +1046,13 @@ def test_checks_cases_file_is_complete():
         keys = [u["key"] for u in ck.units(part, cases, runs)]
         assert len(keys) == len(set(keys))
     assert sum(u["arm"] == "folksay" for u in ck.units("price", cases, 3)) == 60
+
+
+def test_checks_flaw_leaves_out_a_country_with_a_gap_in_its_figures(tmp_path, monkeypatch, capsys):
+    ck, backend, tmp = _checks(tmp_path, monkeypatch)
+    monkeypatch.setattr(worldbank, "_http_json", lambda url, timeout=20.0: fake_worldbank(url, timeout, missing=("FX.OWN.TOTL.40.ZS",)))
+    out = tmp / "flaw.json"
+    assert ck.main(["flaw", "--run", "demo:", "--parallel", "1", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert state["valid"]["b1"]["real"] is None and "no figure for" in state["valid"]["b1"]["found"]
+    assert not backend.seen and not state["runs"]

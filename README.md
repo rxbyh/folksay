@@ -20,7 +20,7 @@ _A real review written by Claude, replayed in the local page. The table of who c
 
 - **Everyday people first.** Up to 12 kinds of people by default (20 with `--people`), shared between the countries you name and weighted by their share of adults. They speak in the first person, in plain words. A few specialists (costs, competition, permits) add a short section.
 - **Who the people are comes from data.** People types, their share of adults and their income come from World Bank figures: age, city or countryside, income tier, access to an account and to the internet. What each of them says is written by the model.
-- **You choose how much the AI writes.** Full (the default): people, specialists and a summary, three model calls. Without the specialists: two. Quick: short answers, three problems and three tests in one call, the cheapest. Choose in `folksay setup`, on the page, or with `--depth`. The table of who could afford it uses no AI and is the same in all three. Repeating a review costs nothing: answers are cached.
+- **You choose how much the AI writes.** Quick (the default): short answers, three problems and three tests in one model call, the cheapest. Without the specialists: people and a summary, two calls. Full: people, specialists and a summary, three calls. Choose in `folksay setup`, on the page, or with `--depth`. The table of who could afford it uses no AI and is the same in all three. Repeating a review costs nothing: answers are cached.
 - **No score, no go/no-go.** A number would pretend to a precision that does not exist.
 
 > folksay does not predict whether an idea will work and does not replace talking to customers. It is a way to get to those conversations better prepared.
@@ -62,7 +62,7 @@ The options people use most:
 | --- | --- |
 | `--country` | The country to build the panel from. Repeat it for up to three |
 | `--price 6 --times 8` | What one customer pays each time, in US dollars, and how many times a month. Fills in the table of who could afford it |
-| `--depth quick` | How much the AI writes: `full`, `lean` (no specialists) or `quick` (one call) |
+| `--depth full` | How much the AI writes: `full`, `lean` (no specialists) or `quick` (one call) |
 | `--zone`, `--competitors` | Your area and who you compete with, in your own words. Sent to no map service |
 | `-o report.html` | Saves the report as one file (`.html`, `.md` or `.json`) |
 | `--lang es` | Headings and answers in that language (`es`, `zh`, `hi`, `ar`) |
@@ -101,7 +101,7 @@ How the prompts are built to avoid flattery is in [docs/how-it-works.md](https:/
 
 ## Limits you should know
 
-- **Not validated yet.** This is a first version. A look-back at twenty real businesses, ten of which later closed, found that a folksay review was no better than asking the model one direct question at naming what closed them, and that neither could tell a business that closed from a similar one still running. The rules were written down before the run and the full result is in [docs/lookback.md](https://github.com/rxbyh/folksay/blob/main/docs/lookback.md). What folksay is built for, showing who would buy and what to ask real people first, has not been tested yet. Three smaller checks of whether the panel follows the figures it is given are written down, with their pass rules, in [docs/checks.md](https://github.com/rxbyh/folksay/blob/main/docs/checks.md); they have not been run yet. Feedback from people who try it on a real idea is the most useful thing you can send: open an issue.
+- **Not validated yet.** This is a first version. A look-back at twenty real businesses, ten of which later closed, found that a folksay review was no better than asking the model one direct question at naming what closed them, and that neither could tell a business that closed from a similar one still running. The rules were written down before the run and the full result is in [docs/lookback.md](https://github.com/rxbyh/folksay/blob/main/docs/lookback.md). What folksay is built for, showing who would buy and what to ask real people first, has not been tested yet. Three smaller checks of whether the panel follows the figures it is given are in [docs/checks.md](https://github.com/rxbyh/folksay/blob/main/docs/checks.md). So far they show that the model does read the figures, but no better in a full review than in one direct question given the same figures. Feedback from people who try it on a real idea is the most useful thing you can send: open an issue.
 - **National averages.** Figures describe a whole country and hide differences inside it.
 - **The price table is arithmetic on averages.** It divides your price by an estimated income per person. It knows nothing about household size, prices in your city, or what the purchase would replace. The 5% and 15% lines it uses are a reading aid chosen by folksay, not a finding.
 - **Answers change between runs.** In our test the share of the panel saying yes moved by up to 28 points between two runs of the same idea. That is why the page shows how many kinds of people gave each answer and no percentage.

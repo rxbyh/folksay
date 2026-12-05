@@ -66,25 +66,32 @@ def save_config(backend: str, model: str = "", base_url: str = "", effort: str =
     path = config_path()
     cache.private_dir(path.parent)
     data = {k: v for k, v in (("backend", backend), ("model", model), ("base_url", base_url), ("effort", effort),
-                              ("depth", depth if depth in DEPTHS and depth != "full" else "")) if v}
+                              ("depth", depth if depth in DEPTHS else "")) if v}
     cache.private_write(path, json.dumps(data, indent=2) + "\n")
     return path
 
 
 # How much of a review is written by the model. A trade between cost and detail that each
-# person chooses: in setup, on the page, or with --depth. "full" is the default.
+# person chooses: in setup, on the page, or with --depth. "quick" is the default: in our own
+# checks (docs/checks.md) the longer reviews read the figures no better than one question did.
 #   full   people, specialists, summary            3 model calls
 #   lean   people and summary, no specialists      2 calls
 #   quick  short answers, problems and tests       1 call
 DEPTHS = ("full", "lean", "quick")
+DEFAULT_DEPTH = "quick"
 
 
 def pick_depth(value: Optional[str] = None) -> str:
-    """The depth for this run: the one asked for, else FOLKSAY_DEPTH, else the saved choice, else full."""
+    """The depth for this run: the one asked for, else FOLKSAY_DEPTH, else the saved choice, else quick."""
     for v in (value, _env("FOLKSAY_DEPTH"), load_config().get("depth")):
         if v in DEPTHS:
             return v
-    return "full"
+    return DEFAULT_DEPTH
+
+
+def depth_was_chosen(value: Optional[str] = None) -> bool:
+    """False when nobody picked a depth, so the run uses the default and should say so."""
+    return any(v in DEPTHS for v in (value, _env("FOLKSAY_DEPTH"), load_config().get("depth")))
 
 
 def is_configured() -> bool:

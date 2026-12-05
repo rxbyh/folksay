@@ -245,7 +245,7 @@
   "Times a month": "عدد المرات في الشهر",
   "With a price, folksay works out what share of each group's income it would take. No AI is used for that part.": "مع وجود سعر، يحسب folksay أي حصة من دخل كل فئة سيأخذها. لا يُستخدم الذكاء الاصطناعي في هذا الجزء.",
   "How much the AI writes": "كم يكتب الذكاء الاصطناعي",
-  "Your saved choice": "اختيارك المحفوظ",
+  "Your saved choice (quick, unless you chose another)": "اختيارك المحفوظ (سريع، ما لم تختر غيره)",
   "Full: people, specialists and summary (3 requests)": "كامل: الناس والمتخصصون والخلاصة (3 طلبات)",
   "Without the specialists (2 requests, about a third less)": "من دون المتخصصين (طلبان، أقل بنحو الثلث)",
   "Quick: short answers, problems and tests (1 request, the cheapest)": "سريع: أجوبة قصيرة ومشكلات واختبارات (طلب واحد، الأرخص)"

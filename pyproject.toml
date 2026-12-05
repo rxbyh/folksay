@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "folksay"
+version = "0.1.0"
+description = "A panel of everyday people, built from public data, tells you what they think of your business idea."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["business idea", "idea validation", "customer research", "market research", "small business", "startup", "synthetic personas", "world bank", "llm", "claude code", "ollama", "openai-compatible", "cli"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Topic :: Office/Business",
+  "Natural Language :: English",
+  "Natural Language :: Spanish",
+  "Natural Language :: Chinese (Simplified)",
+  "Natural Language :: Hindi",
+  "Natural Language :: Arabic",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.13",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+folksay = "folksay.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/rxbyh/folksay"
+Issues = "https://github.com/rxbyh/folksay/issues"
+"Data sources" = "https://github.com/rxbyh/folksay/blob/main/DATA_SOURCES.md"
+
+[tool.setuptools.packages.find]
+include = ["folksay*"]
+
+[tool.setuptools.package-data]
+folksay = ["critics/*.md", "modes/*.md", "lang/*.json", "web/*", "web/vendor/leaflet/*", "web/vendor/leaflet/images/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

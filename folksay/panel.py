@@ -1,0 +1,231 @@
+"""Build the panel of everyday people from a market sheet.
+
+People types are defined by figures (age band, city or countryside, income
+tier), never by character traits attributed to a nationality. Each type carries
+the share of the adult population it stands for.
+
+Simplification, stated in every report: shares are multiplied as if age, place
+and income were independent, which they are not. Treat weights as rough.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import List, Optional
+
+AGES = [("working", "15–64"), ("senior", "65+")]
+PLACES = [("urban", "city"), ("rural", "countryside")]
+# (id, label, share of people, quintile keys)
+TIERS = [
+    ("low", "lower income (bottom 40%)", 0.40, ("income_share_q1", "income_share_q2")),
+    ("middle", "middle income (middle 40%)", 0.40, ("income_share_q3", "income_share_q4")),
+    ("high", "higher income (top 20%)", 0.20, ("income_share_q5",)),
+]
+# short everyday names, used wherever a report would otherwise show an id like "P3"
+# Finer panel: one tier per fifth of the population, from the same World Bank income shares.
+FIFTHS = [
+    ("q1", "income in the poorest fifth", 0.20, ("income_share_q1",)),
+    ("q2", "income in the second fifth", 0.20, ("income_share_q2",)),
+    ("q3", "income in the middle fifth", 0.20, ("income_share_q3",)),
+    ("q4", "income in the fourth fifth", 0.20, ("income_share_q4",)),
+    ("q5", "income in the richest fifth", 0.20, ("income_share_q5",)),
+]
+SHORT_TIER = {"low": "lower-income", "middle": "middle-income", "high": "higher-income",
+              "q1": "poorest-fifth", "q2": "second-fifth", "q3": "middle-fifth", "q4": "fourth-fifth", "q5": "richest-fifth"}
+SHORT_PLACE = {"urban": "city", "rural": "rural"}
+SHORT_AGE = {"working": "adults", "senior": "over-65s", "adult": "adults"}
+MAX_TYPES = 12  # default panel
+MAX_DETAILED = 20  # the most the public figures can tell apart
+MIN_WEIGHT = 0.01
+
+
+def _val(sheet: dict, key: str) -> Optional[float]:
+    fig = sheet["figures"].get(key)
+    return fig["value"] if fig else None
+
+
+def short_label(key: str) -> str:
+    """'urban-working-low' -> 'lower-income city adults'."""
+    place, age, tier = (key.split("-") + ["", "", ""])[:3]
+    words = [SHORT_TIER.get(tier, ""), SHORT_PLACE.get(place, ""), SHORT_AGE.get(age, "adults")]
+    return " ".join(w for w in words if w)
+
+
+def readable(text: str, people: List[dict]) -> str:
+    """Swap people ids the model wrote (P1, P2...) for their short names."""
+    names = {p["id"]: p.get("short") or p["label"] for p in people}
+
+    def swap(m):
+        name = names.get(m.group(0))
+        if not name:
+            return m.group(0)
+        start = m.start() == 0 or text[: m.start()].rstrip()[-1:] in ".!?:"
+        return name[0].upper() + name[1:] if start else name
+
+    return re.sub(r"(?<![A-Za-z0-9])P\d{1,2}(?![A-Za-z0-9])", swap, text or "")
+
+
+def build_panel(sheet: dict, size: int = MAX_TYPES) -> List[dict]:
+    """Up to `size` people types, largest share of adults first.
+
+    Up to 12, income is split in three tiers. Above 12 it is split in fifths, which is
+    the finest split the World Bank figures support (2 ages x 2 places x 5 fifths = 20).
+    More "people" than that would be copies of the same figures, so 20 is the ceiling.
+    """
+    size = max(1, min(int(size), MAX_DETAILED))
+    detailed = size > MAX_TYPES
+    f = lambda k: _val(sheet, k)  # noqa: E731
+    a_work, a_old = f("age_15_64_pct"), f("age_65_up_pct")
+    if a_work is None or a_old is None:
+        ages = [("adult", "adult", 1.0)]
+    else:
+        total = a_work + a_old
+        ages = [("working", "15–64", a_work / total), ("senior", "65+", a_old / total)]
+    urban = f("urban_pct")
+    if urban is None:
+        places = [("any", "city or countryside", 1.0)]
+    else:
+        places = [("urban", "city", urban / 100), ("rural", "countryside", 1 - urban / 100)]
+
+    gni = f("gni_per_person_usd")
+    shares_ok = all(f(k) is not None for t in TIERS for k in t[3])
+    tiers = []
+    if shares_ok:
+        for tid, label, pop, keys in (FIFTHS if detailed else TIERS):
+            share = sum(f(k) for k in keys) / 100
+            monthly = round(gni * share / pop / 12) if gni else None
+            tiers.append((tid, label, pop, monthly))
+    else:
+        tiers.append(("typical", "typical income", 1.0, round(gni / 12) if gni else None))
+
+    people = []
+    for aid, alabel, aw in ages:
+        for pid, plabel, pw in places:
+            for tid, tlabel, tw, monthly in tiers:
+                account = None
+                if tid in ("low", "q1", "q2"):
+                    account = f("account_poorest40_pct")
+                elif tid in ("middle", "high", "q3", "q4", "q5"):
+                    account = f("account_richest60_pct")
+                if account is None:
+                    account = f("account_pct")
+                people.append(
+                    {
+                        "key": f"{pid}-{aid}-{tid}",
+                        "label": f"{plabel}, age {alabel}, {tlabel}",
+                        "short": short_label(f"{pid}-{aid}-{tid}"),
+                        "weight": aw * pw * tw,
+                        "monthly_income_usd": monthly,
+                        "account_pct": round(account, 1) if account is not None else None,
+                    }
+                )
+    floor = MIN_WEIGHT / 5 if detailed else MIN_WEIGHT
+    people = [p for p in people if p["weight"] >= floor] or people
+    people.sort(key=lambda p: -p["weight"])
+    people = people[:size]
+    total = sum(p["weight"] for p in people)
+    for i, p in enumerate(people, 1):
+        p["id"] = f"P{i}"
+        p["weight"] = round(p["weight"] / total, 3)
+        p["country"] = sheet["name"]
+    return people
+
+
+def _fmt_num(n: float) -> str:
+    if n >= 1e9:
+        return f"{n / 1e9:.1f} billion"
+    if n >= 1e6:
+        return f"{n / 1e6:.1f} million"
+    return f"{n:,.0f}"
+
+
+def sheet_lines(sheet: dict) -> List[str]:
+    """Human-readable facts with their year. Used in the prompt and the report."""
+    fig = sheet["figures"]
+    spec = [
+        ("population", "population", lambda v: _fmt_num(v)),
+        ("age_0_14_pct", "under 15", lambda v: f"{v:.0f}%"),
+        ("age_65_up_pct", "65 or older", lambda v: f"{v:.0f}%"),
+        ("urban_pct", "live in cities", lambda v: f"{v:.0f}%"),
+        ("gni_per_person_usd", "national income per person per year", lambda v: f"US${v:,.0f}"),
+        ("gni_per_person_ppp", "same, adjusted for local prices (PPP)", lambda v: f"${v:,.0f}"),
+        ("internet_users_pct", "use the internet", lambda v: f"{v:.0f}%"),
+        ("account_pct", "adults with a bank or mobile-money account", lambda v: f"{v:.0f}%"),
+    ]
+    out = []
+    for key, label, fmt in spec:
+        if key in fig:
+            out.append(f"{label}: {fmt(fig[key]['value'])} ({fig[key]['year']})")
+    return out
+
+
+def panel_text(sheet: dict, people: List[dict]) -> str:
+    """Compact block handed to the model."""
+    lines = [f"MARKET: {sheet['name']} ({sheet['iso3']}). Source: {sheet['source']}."]
+    lines += [f"- {x}" for x in sheet_lines(sheet)]
+    lines.append("PEOPLE TYPES (id | who | share of adults | rough income per person per month | has an account):")
+    for p in people:
+        inc = f"~US${p['monthly_income_usd']:,}" if p["monthly_income_usd"] else "unknown"
+        acc = f"~{p['account_pct']:.0f}%" if p["account_pct"] is not None else "unknown"
+        lines.append(f"{p['id']} | {p['label']} | {p['weight'] * 100:.0f}% | {inc} | {acc}")
+    return "\n".join(lines)
+
+
+def individuals(types: List[dict], sheets: List[dict], n: int) -> List[dict]:
+    """`n` single people, spread over the people types in proportion to their weight.
+
+    Within a type, people differ only by two things the public figures give a rate for:
+    having an account and using the internet. Nothing is drawn at random, so the same
+    panel always gives the same people. Like the weights, this treats the rates as
+    independent of each other, which they are not.
+    """
+    n = max(1, int(n))
+    online = {}
+    for sh in sheets:
+        fig = sh["figures"].get("internet_users_pct")
+        online[sh["name"]] = fig["value"] / 100 if fig else None
+    total = sum(t["weight"] for t in types) or 1
+    exact = [t["weight"] / total * n for t in types]
+    counts = [int(x) for x in exact]
+    for i in sorted(range(len(types)), key=lambda i: exact[i] - counts[i], reverse=True)[: n - sum(counts)]:
+        counts[i] += 1
+    out: List[dict] = []
+    carry = {"acc": 0.5, "net": 0.5}  # leftovers pass from one type to the next, so small groups do not all round the same way
+
+    def share(k: int, rate, which: str):
+        if rate is None:
+            return None
+        exact = k * rate + carry[which]
+        whole = max(0, min(k, int(exact)))
+        carry[which] = exact - whole
+        return whole
+
+    for t, k in zip(types, counts):
+        acc = t["account_pct"] / 100 if t.get("account_pct") is not None else None
+        net = online.get(t["country"])
+        with_acc = share(k, acc, "acc")
+        with_net = share(k, net, "net")
+        step = next((s for s in (3, 5, 7, 11, 13) if k % s), 1)
+        for j in range(k):
+            out.append(
+                {
+                    "id": f"N{len(out) + 1}",
+                    "type": t["id"],
+                    "label": t["label"],
+                    "country": t["country"],
+                    "monthly_income_usd": t["monthly_income_usd"],
+                    "has_account": None if with_acc is None else j < with_acc,
+                    # walk the group in a different order from the account flag, so the two do not always go together
+                    "online": None if with_net is None else (j * step + 1) % k < with_net,
+                }
+            )
+    return out
+
+
+def individuals_text(people: List[dict]) -> str:
+    yn = {True: "yes", False: "no", None: "unknown"}
+    lines = ["PEOPLE (id | who | country | rough income per month | has an account | uses the internet):"]
+    for p in people:
+        inc = f"~US${p['monthly_income_usd']:,}" if p["monthly_income_usd"] else "unknown"
+        lines.append(f"{p['id']} | {p['label']} | {p['country']} | {inc} | {yn[p['has_account']]} | {yn[p['online']]}")
+    return "\n".join(lines)

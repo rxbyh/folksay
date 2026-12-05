@@ -1,6 +1,10 @@
-# Looking back: two real businesses
+# Looking back at real businesses
 
-folksay does not predict whether a business will work. This page records what happened the one time we checked its reviews against two businesses whose outcome is public. Two cases are an anecdote, not a validation.
+folksay does not predict whether a business will work. This page records what happened when its reviews were checked against businesses whose outcome is public: first a pilot with two, then a larger test with twenty, whose result is at the end.
+
+## The pilot: two businesses
+
+Two cases are an anecdote, not a validation.
 
 ## How it was done
 

@@ -221,7 +221,8 @@
   "Who is on the panel": "小组由哪些人组成",
   "The whole country": "全国",
   "City people only": "只问城市的人",
-  "Countryside people only": "只问农村的人"
+  "Countryside people only": "只问农村的人",
+  "Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them.": "没有考察竞争情况：你没有填写竞争对手，folksay 也不会猜测真实的商家。请告诉它你的顾客现在用什么（--competitors，或页面上的选项），或者去问五位顾客。"
  },
  "big": [
   [

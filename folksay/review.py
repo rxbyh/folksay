@@ -324,6 +324,9 @@ def review(
     competitors = _clip(competitors, 600)
     if competitors:
         notes.append(f"Competitors the owner already knows about: {competitors}")
+    else:
+        # the look-back test: closures caused by bigger rivals were the ones a review never named
+        warnings.append(_("Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them."))
     context = ""
     if notes:
         body = prompts.strip_tags("\n".join(notes))

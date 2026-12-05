@@ -3,7 +3,7 @@
 1. The idea is presented as some unrelated company's plan, so the model has nobody to please.
 2. Judge first, suggest later.
 3. Every objection quotes the plan and cites a figure from the market sheet, or is marked as an assumption.
-4. The people panel and the specialists never see each other's answers.
+4. The people panel and the specialists never see each other's answers. (The people themselves are written in one call, so their answers are not independent of each other.)
 5. One advocate argues the best honest case, so a good idea is not killed by habit.
 
 People types are described by figures, never by character traits attributed to a nationality.

@@ -855,3 +855,12 @@ def test_lookback_cases_file_is_balanced_and_gives_nothing_away():
     for a, b in pairs.values():
         assert {a["outcome"], b["outcome"]} == {"closed", "running"}
         assert a["country"] == b["country"] and a["where"] == b["where"]
+
+
+def test_review_says_when_competition_was_not_looked_at(backend):
+    without = rv.review("Lunches in Testland", backend=backend, use_cache=False)
+    assert any("Competition was not looked at" in w for w in without["warnings"])
+    told = rv.review("Lunches in Testland", competitors="two salad bars", backend=backend, use_cache=False)
+    assert not any("Competition was not looked at" in w for w in told["warnings"])
+    spanish = rv.review("Lunches in Testland", backend=backend, use_cache=False, lang="es")
+    assert any("No se miró la competencia" in w for w in spanish["warnings"])

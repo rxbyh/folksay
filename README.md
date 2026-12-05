@@ -2,11 +2,11 @@
 
 # folksay
 
-**Describe a business idea in one sentence. A panel of simulated everyday people, built from World Bank figures for your country, reacts to it. You get the three things most likely to stop it and three tests to run with real people this week. The people are simulated: an AI model writes their answers.**
+**Describe a business idea in one sentence. A panel of simulated everyday people, built from World Bank figures for your country, reacts to it. You get who could afford it, three things that could stop it, and three tests to run with real people this week. The people are simulated: an AI model writes their answers.**
 
 folksay itself is free (MIT, no dependencies). The answers are written by an AI you choose: your Claude plan through Claude Code (no API key), any OpenAI-compatible service, or a free local model with Ollama. The page and the report come in English, Spanish, Chinese, Hindi and Arabic.
 
-Ask an AI "is my idea good?" and you usually get a compliment. folksay is built to do the opposite: it answers as the people who would have to pay for it, and shows who would not.
+folksay answers as the people who would have to pay for the idea, and shows who would not. It is not a better critic than a blunt question to the same AI: in our own test it named what later closed real businesses no more often, at about thirteen times the cost (see [Limits](#limits-you-should-know)). What it adds is the panel: who is in your country, what they earn, and which of them the idea leaves out.
 
 ```
 folksay "Healthy lunches for offices in Mexico City, 6 dollars each"
@@ -19,11 +19,11 @@ _A real review written by Claude, replayed in the local page. The replay is fast
 [Watch it with sound](https://github.com/rxbyh/folksay/blob/main/assets/demo.mp4) (24 seconds).
 
 - **Everyday people first.** Up to 12 kinds of people by default (20 with `--people`), shared between the countries you name and weighted by their share of adults. They speak in the first person, in plain words. A few specialists (costs, competition, permits) add a short section.
-- **Built from data, not invented characters.** People types come from World Bank figures: age, city or countryside, income tier, access to an account and to the internet.
+- **Who the people are comes from data.** People types, their share of adults and their income come from World Bank figures: age, city or countryside, income tier, access to an account and to the internet. What each of them says is written by the model.
 - **Three model calls per review**, however many people or countries (two without the specialists, about 12 in the experimental crowd mode). Repeating a review costs nothing: answers are cached.
 - **No score, no go/no-go.** A number would pretend to a precision that does not exist.
 
-> folksay does not predict whether an idea will work and does not replace talking to customers. It is a cheap filter that gets you to those conversations better prepared.
+> folksay does not predict whether an idea will work and does not replace talking to customers. It is a way to get to those conversations better prepared.
 
 ## Install
 
@@ -86,7 +86,7 @@ folksay is an independent project. It is not affiliated with, sponsored by or en
 ## What a review contains
 
 1. **Your idea, as we understood it.** One sentence, to catch misunderstandings.
-2. **What can stop it.** The three most serious problems, ranked, each marked as resting on a figure or on an assumption.
+2. **What can stop it.** Three problems of the kind that stop businesses like this one, each marked as resting on a figure or on an assumption.
 3. **Concrete improvements.**
 4. **Where opinions differ.** Disagreement is shown, not averaged.
 5. **Three tests for this week.** Who to ask, what to ask, and which answer should change the plan.

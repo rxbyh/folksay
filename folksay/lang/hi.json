@@ -221,7 +221,8 @@
   "Who is on the panel": "पैनल में कौन हो",
   "The whole country": "पूरा देश",
   "City people only": "सिर्फ़ शहर के लोग",
-  "Countryside people only": "सिर्फ़ गाँव के लोग"
+  "Countryside people only": "सिर्फ़ गाँव के लोग",
+  "Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them.": "प्रतिस्पर्धा को नहीं देखा गया: आपने कोई प्रतिस्पर्धी नहीं बताया, और folksay असली कारोबारों के बारे में अंदाज़ा नहीं लगाता। उसे बताइए कि आपके ग्राहक आज क्या इस्तेमाल करते हैं (--competitors, या पेज के विकल्प), या पाँच ग्राहकों से पूछिए।"
  },
  "big": [
   [

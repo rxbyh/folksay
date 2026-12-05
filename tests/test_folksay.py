@@ -657,5 +657,6 @@ def test_existing_cache_folder_keeps_its_permissions(tmp_path):
     shared = tmp_path / "shared"
     shared.mkdir(mode=0o755)
     os.chmod(shared, 0o755)
+    before = shared.stat().st_mode  # Windows reports its own value here, so compare, do not assume
     cache.private_dir(shared)
-    assert (shared.stat().st_mode & 0o777) == 0o755
+    assert shared.stat().st_mode == before

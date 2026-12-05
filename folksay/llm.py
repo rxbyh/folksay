@@ -219,7 +219,7 @@ def check_base_url(url: str) -> str:
     try:
         parts = urllib.parse.urlsplit(url)
         host, scheme = parts.hostname, parts.scheme
-        parts.port  # raises ValueError on a port that is not a number
+        _ = parts.port  # raises ValueError on a port that is not a number
         has_secret = bool(parts.username or parts.password)
     except ValueError:
         host, scheme, has_secret = None, "", False

@@ -1,9 +1,12 @@
-"""The review pipeline: data -> panel -> three model calls -> one result dict."""
+"""The review pipeline: data -> panel -> model calls -> one result dict.
+
+review() reads top to bottom as five steps; each step is a small function above it."""
 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, Dict, List, Optional
+from dataclasses import dataclass, replace
+from typing import Callable, List, Optional
 
 from . import cache, i18n, llm, panel, prompts, worldbank, zone as zone_mod
 
@@ -217,32 +220,11 @@ def _yes_rate(answers, flag):
     return out
 
 
-def review(
-    text: str,
-    mode: str = "idea",
-    countries: Optional[List[str]] = None,
-    zone: Optional[str] = None,
-    competitors: Optional[str] = None,
-    use_osm: bool = False,
-    use_map: bool = False,
-    experts: bool = True,
-    backend: Optional[llm.Backend] = None,
-    use_cache: bool = True,
-    on_event: Optional[Event] = None,
-    lang: Optional[str] = None,
-    panel_size: int = panel.MAX_TYPES,
-    where: str = "all",
-    crowd: int = 0,
-    token_budget: Optional[int] = None,
-    cancelled: Optional[Callable[[], bool]] = None,
-    price: Optional[float] = None,
-    times: float = 1,
-    quick: bool = False,
-    currency: str = "usd",
-    rival_price: Optional[float] = None,
-    kind: Optional[str] = None,
-) -> dict:
-    """price, times: what one customer would pay each time, in US dollars, and how many times
+@dataclass
+class Options:
+    """Everything a review can be told besides the idea itself. Every field has a default.
+
+    price, times: what one customer would pay each time, in US dollars, and how many times
     a month. With them, folksay works out in code, with no model, what the plan would cost each
     kind of person as a share of their income, and how many adults that is.
 
@@ -274,18 +256,38 @@ def review(
     crowd: experimental. Instead of one answer per kind of person, ask this many single
     people (10 to 200), ten per model call, and count their answers. token_budget stops
     the crowd early once that many tokens have been used (default CROWD_BUDGET)."""
-    emit = on_event or (lambda kind, data: None)
-    stop = cancelled or (lambda: False)
-    ask_in = i18n.LANGS.get(lang) if lang else None
-    lang = i18n.pick(lang)
-    _ = lambda s: i18n.tr(lang, s)  # noqa: E731
-    text = " ".join(text.split())
-    if not text:
-        raise NeedInfo("text", _("Tell me the idea in one sentence, the way you would tell a friend."))
-    if len(text) > MAX_TEXT:
-        raise NeedInfo("text", _("That is long. Can you say it in under {n} characters?").format(n=MAX_TEXT))
-    mode_card = prompts.load_mode(mode)
-    warnings: List[str] = []
+
+    mode: str = "idea"
+    countries: Optional[List[str]] = None
+    zone: Optional[str] = None
+    competitors: Optional[str] = None
+    use_osm: bool = False
+    use_map: bool = False
+    experts: bool = True
+    backend: Optional[llm.Backend] = None
+    use_cache: bool = True
+    on_event: Optional[Event] = None
+    lang: Optional[str] = None
+    panel_size: int = panel.MAX_TYPES
+    where: str = "all"
+    crowd: int = 0
+    token_budget: Optional[int] = None
+    cancelled: Optional[Callable[[], bool]] = None
+    price: Optional[float] = None
+    times: float = 1
+    quick: bool = False
+    currency: str = "usd"
+    rival_price: Optional[float] = None
+    kind: Optional[str] = None
+
+
+# ---- the stages of a review, in the order they run --------------------------------------------
+# Each takes what it needs and returns what it found. `warnings` is the one list they all add to,
+# and `_` turns a sentence into the interface language.
+
+def _prices(o: Options):
+    """The owner's numbers, or None for anything that is not a sensible number."""
+    price, times, rival_price = o.price, o.times, o.rival_price
     try:
         price = float(price) if price not in (None, "") else None
         times = float(times) if times not in (None, "") else 1.0
@@ -301,50 +303,47 @@ def review(
         rival_price = None
     if rival_price is not None and not 0 < rival_price <= 1_000_000_000:
         rival_price = None
-    kind = kind if kind in zone_mod.KINDS else None
-    if kind:
-        use_osm = True  # asking for the count of similar places is asking for the count
+    return price, times, rival_price
 
-    geo = None
-    zone = _clip(zone, 200)
-    if zone and (use_map or use_osm):
+
+def _find_area(zone: str, allowed: bool, warnings: List[str], _) -> Optional[dict]:
+    """Where the area is on the map. Nothing is sent to OpenStreetMap unless it was asked for."""
+    if not (zone and allowed):
+        return None
+    try:
+        geo = zone_mod.geocode(zone)
+        if not geo:
+            warnings.append(_("OpenStreetMap could not find “{zone}”. The review uses it as plain text.").format(zone=zone))
+        return geo
+    except zone_mod.ZoneError as exc:
+        warnings.append(_(str(exc)))
+        return None
+
+
+def _to_dollars(currency, price, rival_price, found, warnings, _):
+    """Incomes are in US dollars, so a price in local money has to be turned into dollars first."""
+    if not (currency == "local" and (price or rival_price)):
+        return None, price, rival_price
+    rate, why = None, ""
+    if len(found) > 1:
+        why = _("A price in local money needs one country, and this review has several. Give the price in US dollars.")
+    else:
         try:
-            geo = zone_mod.geocode(zone)
-            if not geo:
-                warnings.append(_("OpenStreetMap could not find “{zone}”. The review uses it as plain text.").format(zone=zone))
-        except zone_mod.ZoneError as exc:
-            warnings.append(_(str(exc)))
-    if geo:
-        emit("zone", geo)
+            rate = worldbank.exchange_rate(found[0])
+        except worldbank.DataError:
+            rate = None
+        if not rate:
+            why = _("The World Bank has no exchange rate for {country} right now, so the price in local money could not be used. Give it in US dollars.").format(country=found[0]["name"])
+    if not rate:
+        warnings.append(why)
+        return None, None, None
+    local = {"price": price, "rival_price": rival_price, "per_usd": rate["per_usd"], "year": rate["year"], "code": rate["code"]}
+    return local, (price / rate["per_usd"] if price else None), (rival_price / rate["per_usd"] if rival_price else None)
 
-    found = _resolve_countries(text + " " + zone, countries, geo, lang)
-    crowd = max(0, min(int(crowd or 0), MAX_CROWD))
-    if crowd:
-        crowd = max(crowd, BATCH)
-        panel_size = panel.MAX_DETAILED  # single people are drawn from the finest split
-    size = max(4, min(int(panel_size), panel.MAX_DETAILED))
-    per_country = max(4, size // len(found))
-    sheets, people, market_blocks = [], [], []
-    local = None
-    if currency == "local" and (price or rival_price):
-        # incomes are in US dollars, so a price in local money has to be turned into dollars first
-        rate, why = None, ""
-        if len(found) > 1:
-            why = _("A price in local money needs one country, and this review has several. Give the price in US dollars.")
-        else:
-            try:
-                rate = worldbank.exchange_rate(found[0])
-            except worldbank.DataError:
-                rate = None
-            if not rate:
-                why = _("The World Bank has no exchange rate for {country} right now, so the price in local money could not be used. Give it in US dollars.").format(country=found[0]["name"])
-        if rate:
-            local = {"price": price, "rival_price": rival_price, "per_usd": rate["per_usd"], "year": rate["year"], "code": rate["code"]}
-            price = price / rate["per_usd"] if price else None
-            rival_price = rival_price / rate["per_usd"] if rival_price else None
-        else:
-            warnings.append(why)
-            price = rival_price = None
+
+def _build_people(found, per_country, where, zone, monthly, warnings, _):
+    """The figures of each country and the kinds of people built from them, with what the plan costs each."""
+    sheets, people = [], []
     for c in found:
         sheet = worldbank.market_sheet(c)
         group = panel.build_panel(sheet, per_country, where)
@@ -354,16 +353,19 @@ def review(
             warnings.append(_("The World Bank has no income split for {country}, so everyone on the panel has the same average income.").format(country=sheet["name"]))
         if zone or where != "all":
             warnings.append(_("The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.").format(country=sheet["name"]))
-        panel.reach(group, sheet, price * times if price else None)
+        panel.reach(group, sheet, monthly)
         sheets.append(sheet)
         people.extend(group)
     for i, p in enumerate(people, 1):
         p["id"] = f"P{i}"
         if len(found) > 1:
             p["short"] = f"{p['short']} in {p['country']}"
-    for sheet in sheets:
-        market_blocks.append(panel.panel_text(sheet, [p for p in people if p["country"] == sheet["name"]]))
-    market = "\n\n".join(market_blocks)
+    return sheets, people
+
+
+def _market_text(sheets, people, price, times, rival_price, local) -> str:
+    """What the model is told about the market: the figures, the people, and the owner's prices."""
+    market = "\n\n".join(panel.panel_text(sheet, [p for p in people if p["country"] == sheet["name"]]) for sheet in sheets)
     if price:
         # the model must know the price itself, not only what it adds up to in a month
         own = f"{local['price']:g} {local['code'] or 'in local money'} (about US${price:.2f})" if local else f"US${price:g}"
@@ -372,16 +374,11 @@ def review(
     if rival_price:
         market += (f"\nWHAT RIVALS CHARGE, as given by the owner: about US${rival_price:.4g} each time. "
                    "Do not name or guess at any real business.")
-    markets_public = [
-        {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
-         "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets
-    ]
-    reach = panel.reach_summary(people, price, times)
-    if reach is not None:
-        reach["local"] = local
-        reach["rival"] = panel.rival_summary(people, price, rival_price, times)
-    emit("market", {"markets": markets_public, "people": people, "reach": reach})
+    return market
 
+
+def _count_area(use_osm, geo, kind, warnings, emit, _):
+    """How many businesses of each sort are near the area, and how many are like this one."""
     counts = None
     if use_osm and geo:
         try:
@@ -395,11 +392,14 @@ def review(
     if kind and counts:
         label = zone_mod.KINDS[kind]
         similar = {"kind": kind, "label": label, "count": counts["counts"].get(label), "radius_m": counts["radius_m"]}
+    return counts, similar
 
+
+def _owner_context(zone, competitors, rival_price, similar, geo, counts, warnings, _) -> str:
+    """What the owner said about the area and the competition, fenced so it cannot pass for instructions."""
     notes = []
     if zone:
         notes.append(f"Area the owner wants to serve: {zone}")
-    competitors = _clip(competitors, 600)
     if competitors:
         notes.append(f"Competitors the owner already knows about: {competitors}")
     elif not rival_price and not similar:
@@ -411,29 +411,132 @@ def review(
         context = f"<owner_notes>\n{body}\n</owner_notes>"
     if counts:
         context += "\n" + zone_mod.counts_text(geo, counts)
+    return context
 
-    backend = backend or llm.pick_backend()
+
+def _clean_experts(raw_experts: dict, critics: List[dict]):
+    names = {c["id"]: c["name"] for c in critics}
+    expert_list = []
+    for e in _list(raw_experts.get("experts")):
+        if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] in names:
+            objs = [
+                {
+                    "point": _clip(o.get("point"), 300),
+                    "quotes_plan": _clip(o.get("quotes_plan"), 200),
+                    "basis": "data" if o.get("basis") == "data" else "assumption",
+                    "evidence": _clip(o.get("evidence"), 200),
+                }
+                for o in _list(e.get("objections"))[:3]
+                if isinstance(o, dict)
+            ]
+            expert_list.append({"id": e["id"], "name": names[e["id"]], "objections": objs})
+    adv = raw_experts.get("advocate") if isinstance(raw_experts.get("advocate"), dict) else {}
+    advocate = {"case": _clip(adv.get("case"), 500), "evidence": _clip(adv.get("evidence"), 200)} if adv else None
+    return expert_list, advocate
+
+
+def _clean_report(raw: dict) -> dict:
+    """The summary as the model wrote it, cut to the shape and length the page and the report expect."""
+    def strings(key, n=6):
+        return [_clip(x, 400) for x in _list(raw.get(key))[:n] if isinstance(x, (str, int, float))]
+
+    def dicts(key, fields, n=3):
+        return [{f: _clip(d.get(f), 400) for f in fields} for d in _list(raw.get(key))[:n] if isinstance(d, dict)]
+
+    blockers = dicts("blockers", ("title", "why", "basis", "evidence", "kind"))
+    for b in blockers:
+        b["basis"] = "data" if b["basis"] == "data" else "assumption"
+        b["kind"] = b["kind"] if b["kind"] in prompts.BLOCKER_KINDS else ""
+    # what the sentence simply did not say is a question to answer, and goes after the real problems
+    blockers.sort(key=lambda b: b["kind"] == "not_stated")
+    improvements = []
+    for d in _list(raw.get("improvements"))[:6]:
+        if isinstance(d, dict):
+            fb = d.get("for_blocker")
+            improvements.append({"for_blocker": fb if isinstance(fb, int) and not isinstance(fb, bool) else None, "change": _clip(d.get("change"), 400)})
+    return {
+        "most_interested": strings("most_interested"),
+        "least_interested": strings("least_interested"),
+        "blockers": blockers,
+        "improvements": improvements,
+        "disagreements": strings("disagreements"),
+        "tests": dicts("tests", ("who", "ask", "changes_decision_if")),
+        "unknowns": strings("unknowns"),
+    }
+
+
+def review(text: str, options: Optional[Options] = None, **changes) -> dict:
+    """Review one idea. Pass an Options, or its fields by name: review("...", price=6, times=20)."""
+    o = replace(options or Options(), **changes)
+    emit = o.on_event or (lambda kind, data: None)
+    stop = o.cancelled or (lambda: False)
+    ask_in = i18n.LANGS.get(o.lang) if o.lang else None
+    lang = i18n.pick(o.lang)
+    _ = lambda s: i18n.tr(lang, s)  # noqa: E731
+    text = " ".join(text.split())
+    if not text:
+        raise NeedInfo("text", _("Tell me the idea in one sentence, the way you would tell a friend."))
+    if len(text) > MAX_TEXT:
+        raise NeedInfo("text", _("That is long. Can you say it in under {n} characters?").format(n=MAX_TEXT))
+    mode_card = prompts.load_mode(o.mode)
+    warnings: List[str] = []
+    use_cache, where = o.use_cache, o.where
+    price, times, rival_price = _prices(o)
+    kind = o.kind if o.kind in zone_mod.KINDS else None
+    use_osm = o.use_osm or bool(kind)  # asking for the count of similar places is asking for the count
+
+    # 1. where: the area on the map (only if asked) and the countries
+    zone = _clip(o.zone, 200)
+    geo = _find_area(zone, o.use_map or use_osm, warnings, _)
+    if geo:
+        emit("zone", geo)
+    found = _resolve_countries(text + " " + zone, o.countries, geo, lang)
+
+    # 2. who: the people, and what the plan would cost each of them. No model yet.
+    crowd = max(0, min(int(o.crowd or 0), MAX_CROWD))
+    panel_size = o.panel_size
+    if crowd:
+        crowd = max(crowd, BATCH)
+        panel_size = panel.MAX_DETAILED  # single people are drawn from the finest split
+    size = max(4, min(int(panel_size), panel.MAX_DETAILED))
+    local, price, rival_price = _to_dollars(o.currency, price, rival_price, found, warnings, _)
+    sheets, people = _build_people(found, max(4, size // len(found)), where, zone, price * times if price else None, warnings, _)
+    market = _market_text(sheets, people, price, times, rival_price, local)
+    markets_public = [
+        {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
+         "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets
+    ]
+    reach = panel.reach_summary(people, price, times)
+    if reach is not None:
+        reach["local"] = local
+        reach["rival"] = panel.rival_summary(people, price, rival_price, times)
+    emit("market", {"markets": markets_public, "people": people, "reach": reach})
+
+    # 3. what it is up against: counts near the area and what the owner said
+    counts, similar = _count_area(use_osm, geo, kind, warnings, emit, _)
+    competitors = _clip(o.competitors, 600)
+    context = _owner_context(zone, competitors, rival_price, similar, geo, counts, warnings, _)
+
+    # 4. ask the people and the specialists
+    quick = bool(o.quick) and not crowd
+    experts = o.experts and not quick
+    backend = o.backend or llm.pick_backend()
     emit("thinking", {"backend": backend.name, "model": backend.model, "people": len(people),
-                      "depth": "quick" if quick and not crowd else ("full" if experts else "lean")})
+                      "depth": "quick" if quick else ("full" if experts else "lean")})
     calls: List[dict] = []
     critics = prompts.load_critics()
-    p_prompt = prompts.people_prompt(text, mode_card, market, context)
-    e_prompt = prompts.experts_prompt(text, mode_card, market, context, critics)
     # an interface language other than the default overrides "answer in the language of the plan"
     say_in = f"\n\nLANGUAGE. Write every free-text value in {ask_in}, whatever language the plan is in." if ask_in else ""
-    p_prompt += say_in
-    e_prompt += say_in
+    p_prompt = prompts.people_prompt(text, mode_card, market, context) + say_in
+    e_prompt = prompts.experts_prompt(text, mode_card, market, context, critics) + say_in
 
-    quick = bool(quick) and not crowd
-    if quick:
-        experts = False
     crowd_info = None
     if crowd:
         facts = "\n".join(f"MARKET: {sh['name']}. Source: {sh['source']}.\n" + "\n".join(f"- {x}" for x in panel.sheet_lines(sh)) for sh in sheets)
         voices, understood, crowd_info, raw_experts = _ask_crowd(
             backend, text, mode_card, facts, context, say_in, people, panel.individuals(people, sheets, crowd),
             e_prompt if experts else None, use_cache, calls,
-            CROWD_BUDGET if token_budget is None else max(0, int(token_budget)), emit, stop,
+            CROWD_BUDGET if o.token_budget is None else max(0, int(o.token_budget)), emit, stop,
         )
         if crowd_info.get("stopped_by_limit"):
             warnings.append(_("The crowd stopped at {a} of {n} people to stay under the token limit.").format(
@@ -475,72 +578,30 @@ def review(
         raise llm.LLMError(_("The model did not answer for any of the people types. Try again or use a larger model."))
     emit("people", {"understood": understood, "people": voices, "crowd": crowd_info})
 
-    names = {c["id"]: c["name"] for c in critics}
-    expert_list = []
-    for e in _list(raw_experts.get("experts")):
-        if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] in names:
-            objs = [
-                {
-                    "point": _clip(o.get("point"), 300),
-                    "quotes_plan": _clip(o.get("quotes_plan"), 200),
-                    "basis": "data" if o.get("basis") == "data" else "assumption",
-                    "evidence": _clip(o.get("evidence"), 200),
-                }
-                for o in _list(e.get("objections"))[:3]
-                if isinstance(o, dict)
-            ]
-            expert_list.append({"id": e["id"], "name": names[e["id"]], "objections": objs})
-    adv = raw_experts.get("advocate") if isinstance(raw_experts.get("advocate"), dict) else {}
-    advocate = {"case": _clip(adv.get("case"), 500), "evidence": _clip(adv.get("evidence"), 200)} if adv else None
+    expert_list, advocate = _clean_experts(raw_experts, critics)
     if experts:
         emit("experts", {"experts": expert_list, "advocate": advocate})
 
+    # 5. the summary: problems, changes and the three tests with real people
     if stop():
         raise Cancelled()
-    # the summary reads the cleaned answers, not the raw ones: shorter, and bounded if a model rambles
-    if crowd:
-        said = raw_people["people"]
-    else:
-        said = [{"id": v["id"], "stance": v["stance"], "quote": v["quote"], "objection": v["objection"],
-                 "detail": v["detail"], **({"evidence": v["evidence"]} if v["basis"] == "data" else {})} for v in voices]
-    spec = {"experts": [{"id": e["id"], "objections": [
-                {"point": o["point"], **({"evidence": o["evidence"]} if o["basis"] == "data" else {})} for o in e["objections"]]}
-            for e in expert_list], "advocate": advocate or {}}
     if quick:
         # one call already wrote the problems and the tests; who leans which way is counted here
         yes = [v["id"] for v in voices if v["stance"] in ("would_buy", "would_recommend")]
         raw = {**raw_people, "most_interested": yes[:3], "least_interested": [v["id"] for v in voices if v["stance"] == "no_need"][:3]}
     else:
-        s_prompt = prompts.synthesis_prompt(text, mode_card, market, context, {"people": said}, spec)
-        s_prompt += say_in
+        # the summary reads the cleaned answers, not the raw ones: shorter, and bounded if a model rambles
+        if crowd:
+            said = raw_people["people"]
+        else:
+            said = [{"id": v["id"], "stance": v["stance"], "quote": v["quote"], "objection": v["objection"],
+                     "detail": v["detail"], **({"evidence": v["evidence"]} if v["basis"] == "data" else {})} for v in voices]
+        spec = {"experts": [{"id": e["id"], "objections": [
+                    {"point": o["point"], **({"evidence": o["evidence"]} if o["basis"] == "data" else {})} for o in e["objections"]]}
+                for e in expert_list], "advocate": advocate or {}}
+        s_prompt = prompts.synthesis_prompt(text, mode_card, market, context, {"people": said}, spec) + say_in
         raw = _ask(backend, prompts.SYSTEM, s_prompt, "synthesis", use_cache, calls)
-
-    def strings(key, n=6):
-        return [_clip(x, 400) for x in _list(raw.get(key))[:n] if isinstance(x, (str, int, float))]
-
-    def dicts(key, fields, n=3):
-        return [{f: _clip(d.get(f), 400) for f in fields} for d in _list(raw.get(key))[:n] if isinstance(d, dict)]
-
-    blockers = dicts("blockers", ("title", "why", "basis", "evidence", "kind"))
-    for b in blockers:
-        b["basis"] = "data" if b["basis"] == "data" else "assumption"
-        b["kind"] = b["kind"] if b["kind"] in prompts.BLOCKER_KINDS else ""
-    # what the sentence simply did not say is a question to answer, and goes after the real problems
-    blockers.sort(key=lambda b: b["kind"] == "not_stated")
-    improvements = []
-    for d in _list(raw.get("improvements"))[:6]:
-        if isinstance(d, dict):
-            fb = d.get("for_blocker")
-            improvements.append({"for_blocker": fb if isinstance(fb, int) and not isinstance(fb, bool) else None, "change": _clip(d.get("change"), 400)})
-    report = {
-        "most_interested": strings("most_interested"),
-        "least_interested": strings("least_interested"),
-        "blockers": blockers,
-        "improvements": improvements,
-        "disagreements": strings("disagreements"),
-        "tests": dicts("tests", ("who", "ask", "changes_decision_if")),
-        "unknowns": strings("unknowns"),
-    }
+    report = _clean_report(raw)
     emit("report", report)
 
     usage = {

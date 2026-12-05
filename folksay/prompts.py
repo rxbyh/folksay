@@ -36,13 +36,18 @@ def _parse_card(path: Path) -> Dict[str, str]:
     return card
 
 
+def _mode_files() -> Dict[str, Path]:
+    return {p.stem: p for p in (HERE / "modes").glob("*.md")}
+
+
 def modes() -> List[str]:
-    return sorted(p.stem for p in (HERE / "modes").glob("*.md"))
+    return sorted(_mode_files())
 
 
 def load_mode(name: str) -> Dict[str, str]:
-    path = HERE / "modes" / f"{name}.md"
-    if name not in modes():
+    # the file is picked from the ones that exist; the name asked for is never made into a path
+    path = _mode_files().get(name)
+    if path is None:
         raise ValueError(f"unknown mode '{name}'. Available: {', '.join(modes())}")
     mode = _parse_card(path)
     mode["id"] = name
@@ -56,7 +61,9 @@ def load_critics() -> List[Dict[str, str]]:
     return cards
 
 
-_TAGS = re.compile(r"<\s*/?\s*(plan|owner_notes)\b[^>]*>", re.I)
+# Bounded on purpose: with open-ended repeats, a long run of spaces or of unclosed "<plan" could
+# make the search take time that grows with the square of the text.
+_TAGS = re.compile(r"<[\s/]{0,20}(plan|owner_notes)\b[^<>]{0,200}>", re.I)
 
 
 def strip_tags(text: str) -> str:

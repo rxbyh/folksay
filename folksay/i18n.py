@@ -16,6 +16,10 @@ from typing import Dict, List
 _DIR = Path(__file__).parent / "lang"
 
 
+# at most 12 digits, and never starting inside a longer number: no slow search on a long run of digits
+_BIG = re.compile(r"(?<![\d.])([\d.]{1,12}) (million|billion)\b")
+
+
 def _people_ok(words) -> bool:
     """The table that names people types must be complete, or the English names are used."""
     try:
@@ -117,7 +121,7 @@ def fact(line: str, lang: str) -> str:
     if lang not in TABLES:
         return line
     label, sep, value = line.rpartition(": ")
-    value = re.sub(r"([\d.]+) (million|billion)\b", lambda m: _big(m, lang), value)
+    value = re.sub(_BIG, lambda m: _big(m, lang), value)
     return f"{tr(lang, label)}{sep}{value}"
 
 
@@ -143,7 +147,7 @@ def number(n: float, lang: str) -> str:
         return f"{round(n, -3 if n >= 10_000 else 0):,.0f}"
     if lang not in TABLES:
         return text
-    return re.sub(r"([\d.]+) (million|billion)\b", lambda m: _big(m, lang), text)
+    return re.sub(_BIG, lambda m: _big(m, lang), text)
 
 
 def web_tables() -> dict:

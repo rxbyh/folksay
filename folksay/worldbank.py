@@ -179,6 +179,19 @@ def _latest(code: str, iso3: str, fetch: Fetcher) -> Optional[dict]:
     return {"value": float(row["value"]), "year": str(row.get("date", ""))}
 
 
+def _latest_many(codes: List[str], iso3: str, fetch: Fetcher) -> Dict[str, dict]:
+    """The latest value of several indicators in one request. Codes with no figure are left out."""
+    data = fetch(f"{API}/country/{iso3}/indicator/{';'.join(codes)}?source=2&format=json&mrnev=1&per_page=100")
+    if not isinstance(data, list) or len(data) < 2:
+        raise DataError("the World Bank API sent an unexpected reply")
+    out: Dict[str, dict] = {}
+    for row in data[1] or []:
+        code = (row.get("indicator") or {}).get("id") if isinstance(row, dict) else None
+        if code in codes and code not in out and row.get("value") is not None:
+            out[code] = {"value": float(row["value"]), "year": str(row.get("date", ""))}
+    return out
+
+
 def market_sheet(country: dict, fetch: Optional[Fetcher] = None) -> dict:
     """Latest available value of each indicator for one country.
 
@@ -201,8 +214,17 @@ def market_sheet(country: dict, fetch: Optional[Fetcher] = None) -> dict:
         except DataError as exc:
             return item, None, str(exc)
 
+    # One request for everything. Whatever it does not bring (a figure the country lacks, or the
+    # whole reply if the combined request fails) is then asked for on its own, as before.
+    try:
+        together = _latest_many(list(INDICATORS), iso3, fetch)
+    except (DataError, TypeError, ValueError):
+        together = {}
+    for code, value in together.items():
+        figures[INDICATORS[code]] = value
+    rest = [item for item in INDICATORS.items() if item[0] not in together]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for item, value, error in pool.map(one, INDICATORS.items()):
+        for item, value, error in pool.map(one, rest):
             if error:
                 failed.append(item)
             elif value:

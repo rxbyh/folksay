@@ -248,7 +248,7 @@
 
   function factParts(f) {
     const i = f.lastIndexOf(": ");
-    let value = f.slice(i + 2).replace(/([\d.]+) (million|billion)\b/, (all, num, word) => units(num, word));
+    let value = f.slice(i + 2).replace(/(\d[\d.]{0,11}) (million|billion)\b/, (all, num, word) => units(num, word));
     const m = /^(.*) \((\d{4})\)$/.exec(value);
     return { label: cap(T(f.slice(0, i))), value: m ? m[1] : value, year: m ? m[2] : "" };
   }
@@ -560,17 +560,18 @@
   function draw() {
     document.documentElement.lang = lang;
     document.documentElement.dir = (I18N[lang] && I18N[lang].dir) || "ltr";
+    // each node keeps its English text in data-en, the key its translation is looked up by
     document.querySelectorAll("[data-i18n]").forEach((n) => {
-      if (!n.dataset.src) n.dataset.src = n.textContent.trim();
-      n.textContent = T(n.dataset.src);
+      if (!n.dataset.en) n.dataset.en = n.textContent.trim();
+      n.textContent = T(n.dataset.en);
     });
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => {
-      if (!n.dataset.src) n.dataset.src = n.placeholder;
-      n.placeholder = T(n.dataset.src);
+      if (!n.dataset.en) n.dataset.en = n.placeholder;
+      n.placeholder = T(n.dataset.en);
     });
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => {
-      if (!n.dataset.src) n.dataset.src = n.getAttribute("aria-label");
-      n.setAttribute("aria-label", T(n.dataset.src));
+      if (!n.dataset.en) n.dataset.en = n.getAttribute("aria-label");
+      n.setAttribute("aria-label", T(n.dataset.en));
     });
     text.placeholder = T(PLACEHOLDER[mode]);
     text.setAttribute("aria-label", T("Your idea"));

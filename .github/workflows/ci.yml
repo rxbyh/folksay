@@ -19,4 +19,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - name: JavaScript parses
+        run: for f in folksay/web/app.js docs/try.js docs/i18n.js; do node --check "$f"; done
       - run: pytest -q

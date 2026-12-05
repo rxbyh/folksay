@@ -49,6 +49,18 @@ You can change either choice for one run with --model and --effort, or on the pa
 """
 
 
+DEPTH = """
+How much should the AI write for each review? This is a trade between cost and detail.
+  1) Full. Everyday people, three specialists and a summary: 3 requests to the AI. The default.
+  2) Without the specialists: 2 requests, roughly a third less of your plan or credit.
+  3) Quick. Short answers, three problems and three tests in 1 request: the cheapest by far.
+     You lose the specialists, the suggested changes and where people disagreed.
+The savings are estimates, not measurements. The table of who could afford your price is
+worked out without the AI and is the same in all three.
+You can change this for one run with --depth, or on the page.
+"""
+
+
 def interactive() -> bool:
     return bool(sys.stdin and sys.stdin.isatty() and sys.stdout and sys.stdout.isatty())
 
@@ -111,6 +123,11 @@ def run(ask: Optional[Callable[[str], str]] = None, say: Callable[[str], None] =
         model = ask(f"Model name [{default}]: ").strip() or default
         path = llm.save_config("ollama", model)
         say("Saved.")
+    say(DEPTH)
+    depth = {"2": "lean", "3": "quick"}.get(ask("Type 1, 2 or 3, or press Enter for 1: ").strip(), "")
+    if depth:
+        cfg = llm.load_config()
+        path = llm.save_config(cfg.get("backend", ""), cfg.get("model", ""), cfg.get("base_url", ""), cfg.get("effort", ""), depth)
     say(f"Your choice is in {path}. Change it any time with `folksay setup`.\n")
     return True
 

@@ -59,15 +59,32 @@ def load_config() -> Dict[str, str]:
         return {}
     if not isinstance(data, dict):
         return {}
-    return {k: v for k, v in data.items() if k in ("backend", "model", "base_url", "effort") and isinstance(v, str) and v}
+    return {k: v for k, v in data.items() if k in ("backend", "model", "base_url", "effort", "depth") and isinstance(v, str) and v}
 
 
-def save_config(backend: str, model: str = "", base_url: str = "", effort: str = "") -> Path:
+def save_config(backend: str, model: str = "", base_url: str = "", effort: str = "", depth: str = "") -> Path:
     path = config_path()
     cache.private_dir(path.parent)
-    data = {k: v for k, v in (("backend", backend), ("model", model), ("base_url", base_url), ("effort", effort)) if v}
+    data = {k: v for k, v in (("backend", backend), ("model", model), ("base_url", base_url), ("effort", effort),
+                              ("depth", depth if depth in DEPTHS and depth != "full" else "")) if v}
     cache.private_write(path, json.dumps(data, indent=2) + "\n")
     return path
+
+
+# How much of a review is written by the model. A trade between cost and detail that each
+# person chooses: in setup, on the page, or with --depth. "full" is the default.
+#   full   people, specialists, summary            3 model calls
+#   lean   people and summary, no specialists      2 calls
+#   quick  short answers, problems and tests       1 call
+DEPTHS = ("full", "lean", "quick")
+
+
+def pick_depth(value: Optional[str] = None) -> str:
+    """The depth for this run: the one asked for, else FOLKSAY_DEPTH, else the saved choice, else full."""
+    for v in (value, _env("FOLKSAY_DEPTH"), load_config().get("depth")):
+        if v in DEPTHS:
+            return v
+    return "full"
 
 
 def is_configured() -> bool:
@@ -319,6 +336,16 @@ class Demo(Backend):
                     for cid in ("costs", "competition", "rules")
                 ],
                 "advocate": {"case": "Demo case for the plan.", "evidence": ""},
+            }
+        elif tag == "quick":
+            out = {
+                "out_of_scope": False,
+                "understood": "DEMO: this is a canned answer, no model read the plan.",
+                "people": [{"id": pid, "stance": stances[i % len(stances)], "quote": f"Demo voice {pid}.", "detail": "Demo detail."}
+                           for i, pid in enumerate(ids)],
+                "blockers": [{"title": f"Demo blocker {n}", "why": "Canned text, not a real finding.", "basis": "assumption", "evidence": "", "kind": "demand"}
+                             for n in (1, 2, 3)],
+                "tests": [{"who": "Demo: five people near you", "ask": "Demo question", "changes_decision_if": "Demo rule"} for _ in range(3)],
             }
         else:
             out = {

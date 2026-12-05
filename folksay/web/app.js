@@ -161,16 +161,58 @@
     box.appendChild(el("p", "note", T("Mapped places within {m} m. OpenStreetMap coverage is uneven, so these are minimums.", { m: c.radius_m })));
   }
 
+  // large numbers in the language's own units where it has them (亿, करोड़)
+  function units(num, word) {
+    for (const [unit, name] of (has(I18N, lang) && I18N[lang].big) || []) {
+      const n = Number(num) * (word === "billion" ? 1e9 : 1e6) / unit;
+      if (n >= 1) return (n < 10 ? String(Math.round(n * 100) / 100) : String(Math.round(n))) + " " + name;
+    }
+    return num + " " + T(word);
+  }
+  // a head-count in words, the same way the saved report writes it
+  function headCount(n) {
+    if (n >= 1e9) return units((n / 1e9).toFixed(1), "billion");
+    if (n >= 1e6) return units((n / 1e6).toFixed(1), "million");
+    return (n >= 1e4 ? Math.round(n / 1000) * 1000 : Math.round(n)).toLocaleString("en-US");
+  }
+  const money = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const BAND = {
+    light: "Under 5% of their monthly income: about {n} adults",
+    heavy: "Between 5% and 15% of their monthly income: about {n} adults",
+    out: "Over 15% of their monthly income: about {n} adults",
+  };
+
+  // who could afford it: arithmetic done by the program before any model is asked
+  function reachBlock(people, reach) {
+    const rows = people.filter((p) => p.adults);
+    if (!reach || !rows.length) return null;
+    const box = el("div", "reach");
+    box.appendChild(el("h2", null, T("Who could afford it")));
+    let lead = T("Worked out by folksay from World Bank figures, with no AI involved. National averages in US dollars: rough, and the same every time you run it.");
+    lead += " " + (reach.monthly_cost_usd
+      ? T("One customer would pay about US${cost} a month (US${price}, {times} a month).", { cost: money(reach.monthly_cost_usd), price: money(reach.price_usd), times: money(reach.times_per_month) })
+      : T("Give a price to see what share of each group's income it would take (--price, or the options on the page)."));
+    box.appendChild(el("p", "note", lead));
+    if (reach.bands) {
+      const ul = box.appendChild(el("ul", "bands"));
+      reach.bands.forEach((b) => { if (has(BAND, b.band)) ul.appendChild(el("li", b.band, T(BAND[b.band], { n: headCount(b.adults) }))); });
+    }
+    const fold = box.appendChild(el("details", "fold"));
+    fold.open = !reach.bands;
+    fold.appendChild(el("summary", null, T("See each kind of person")));
+    list(fold, "ul", rows, (li, p) => {
+      const who = cap(shortName(p));
+      const vars = { who, n: headCount(p.adults), income: p.monthly_income_usd ? p.monthly_income_usd.toLocaleString("en-US") : "", pct: p.cost_pct };
+      li.textContent = p.cost_pct != null ? T("{who}: about {n} adults, about US${income} a month each. This would take {pct}% of it", vars)
+        : p.monthly_income_usd ? T("{who}: about {n} adults, about US${income} a month each", vars) : T("{who}: about {n} adults", vars);
+    });
+    if (reach.bands) box.appendChild(el("p", "note", T("The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces.")));
+    return box;
+  }
+
   function factParts(f) {
     const i = f.lastIndexOf(": ");
-    // large numbers in the language's own units where it has them (亿, करोड़)
-    let value = f.slice(i + 2).replace(/([\d.]+) (million|billion)\b/, (all, num, word) => {
-      for (const [unit, name] of (has(I18N, lang) && I18N[lang].big) || []) {
-        const n = Number(num) * (word === "billion" ? 1e9 : 1e6) / unit;
-        if (n >= 1) return (n < 10 ? String(Math.round(n * 100) / 100) : String(Math.round(n))) + " " + name;
-      }
-      return num + " " + T(word);
-    });
+    let value = f.slice(i + 2).replace(/([\d.]+) (million|billion)\b/, (all, num, word) => units(num, word));
     const m = /^(.*) \((\d{4})\)$/.exec(value);
     return { label: cap(T(f.slice(0, i))), value: m ? m[1] : value, year: m ? m[2] : "" };
   }
@@ -207,13 +249,16 @@
       const li = legend.appendChild(el("li"));
       li.appendChild(el("span", "sw " + st));
       li.appendChild(el("span", "lab", T(STANCE[st])));
-      li.appendChild(el("strong", null, pct(w)));
-      parts.push(T(STANCE[st]) + " " + pct(w));
+      // a crowd counts single answers; a panel counts kinds of people, because one run of a
+      // model moves the share of adults by tens of points and a percentage would look exact
+      const shown = crowd ? pct(w) : String(people.filter((p) => p.stance === st).length);
+      li.appendChild(el("strong", null, shown));
+      parts.push(T(STANCE[st]) + " " + shown);
     });
     bar.setAttribute("aria-label", parts.join(COMMA()));
     box.appendChild(el("p", "note", crowd
       ? T("Share of the simulated crowd giving each answer. Not a poll and not a forecast.")
-      : T("Share of adults each simulated person stands for. Rough, and not a forecast.")));
+      : T("How many of the {n} kinds of people gave each answer. The bar is sized by the adults they stand for. Another run can change it: it is not a forecast.", { n: people.length })));
     return box;
   }
 
@@ -295,7 +340,21 @@
     const b = bot();
     if (peopleStart && peopleStart.parentNode === chat) chat.insertBefore(b, peopleStart);
     reportStart = b;
+    // the tests come first: they are what the owner can act on this week
+    if (r.tests.length) {
+      b.appendChild(el("h2", null, T("Three tests for this week")));
+      b.appendChild(el("p", "note", T("Save the report to print them with boxes to tick as you ask.")));
+    }
+    r.tests.forEach((t, i) => {
+      const c = numbered(b, i + 1);
+      c.appendChild(el("p", "title", t.who));
+      c.appendChild(el("p", null, t.ask));
+      const ch = c.appendChild(el("p", "fix"));
+      ch.appendChild(el("strong", null, T("Change the plan if: ")));
+      ch.appendChild(document.createTextNode(t.changes_decision_if));
+    });
     b.appendChild(el("h2", null, T("What can stop it")));
+    b.appendChild(el("p", "note", T("Problems of the kind that stop businesses like this one. They are not a forecast.")));
     const used = new Set();
     r.blockers.forEach((x, i) => {
       const c = numbered(b, i + 1);
@@ -320,15 +379,6 @@
       b.appendChild(el("h2", null, T("Where opinions differ")));
       list(b, "ul", r.disagreements, (li, x) => (li.textContent = x));
     }
-    b.appendChild(el("h2", null, T("Three tests for this week")));
-    r.tests.forEach((t, i) => {
-      const c = numbered(b, i + 1);
-      c.appendChild(el("p", "title", t.who));
-      c.appendChild(el("p", null, t.ask));
-      const ch = c.appendChild(el("p", "fix"));
-      ch.appendChild(el("strong", null, T("Change the plan if: ")));
-      ch.appendChild(document.createTextNode(t.changes_decision_if));
-    });
     if (r.unknowns.length) {
       b.appendChild(el("h2", null, T("What this review does not know")));
       list(b, "ul", r.unknowns, (li, x) => (li.textContent = x));
@@ -384,10 +434,12 @@
           li.textContent = p.label + COLON() + p.value + (p.year ? " (" + p.year + ")" : "");
         }));
         fold.appendChild(el("p", "note", T("National averages. They hide differences inside the country.")));
+        const reach = reachBlock(d.people, d.reach);
+        if (reach) bot().appendChild(reach);
         showFacts(d.markets);
         break;
       }
-      case "thinking": setStatus(T("Asking {n} kinds of people and three specialists", { n: d.people }) + STOP() + T("This usually takes about a minute.")); break;
+      case "thinking": setStatus(T(d.depth === "full" ? "Asking {n} kinds of people and three specialists" : "Asking {n} kinds of people", { n: d.people }) + STOP() + T("This usually takes about a minute.")); break;
       case "crowd": setStatus(T("Asking the crowd: {a} of {n} people have answered", { a: d.answered, n: d.asked })); break;
       case "people": setStatus(""); await showPeople(d, req.detailLabel); setStatus(T("Putting it together")); break;
       case "experts": setStatus(""); showExperts(d); setStatus(T("Putting it together")); break;
@@ -443,7 +495,7 @@
     let req;
     if (pending) { req = Object.assign({}, pending, { country: value }); pending = null; }
     else {
-      req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, where: $("where").value, crowd: $("crowd").checked, effort: $("effort").value, osm: $("osm").checked, map: $("usemap").checked || $("osm").checked,
+      req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, where: $("where").value, crowd: $("crowd").checked, effort: $("effort").value, depth: $("depth").value, price: $("price").value.trim(), times: $("times").value.trim(), osm: $("osm").checked, map: $("usemap").checked || $("osm").checked,
               detailLabel: T(DETAIL[mode] || "Detail") };
     }
     $("more").open = false;

@@ -151,6 +151,41 @@ def build_panel(sheet: dict, size: int = MAX_TYPES, where: str = "all") -> List[
     return people
 
 
+# How heavy a monthly cost is for someone, as a share of their monthly income. The cut-offs are a
+# reading aid chosen by folksay, not a finding: they are shown next to every table that uses them.
+BANDS = (("light", 0, 5), ("heavy", 5, 15), ("out", 15, None))
+
+
+def reach(group: List[dict], sheet: dict, monthly_cost: Optional[float] = None) -> None:
+    """Add to each person, with no model involved: how many adults the type stands for, and,
+    when the owner gave a price, what the plan would cost them as a share of monthly income."""
+    pop, kids, urban = _val(sheet, "population"), _val(sheet, "age_0_14_pct"), _val(sheet, "urban_pct")
+    adults = pop * (1 - kids / 100) if pop is not None and kids is not None else None
+    scope = group[0].get("scope") if group else None
+    if adults is not None and scope and urban is not None:
+        adults *= urban / 100 if scope == "city" else 1 - urban / 100
+    for p in group:
+        p["adults"] = int(round(adults * p["weight"])) if adults is not None else None
+        income = p.get("monthly_income_usd")
+        p["cost_pct"] = round(100 * monthly_cost / income, 1) if monthly_cost and income else None
+        p["band"] = next((b for b, lo, hi in BANDS if p["cost_pct"] >= lo and (hi is None or p["cost_pct"] < hi)), None) \
+            if p["cost_pct"] is not None else None
+
+
+def reach_summary(people: List[dict], price: Optional[float], times: float) -> Optional[dict]:
+    """Totals for the table: adults in each band. None when nothing can be counted."""
+    if not any(p.get("adults") for p in people):
+        return None
+    out = {"price_usd": price, "times_per_month": times if price else None,
+           "monthly_cost_usd": round(price * times, 2) if price else None,
+           "adults": sum(p["adults"] or 0 for p in people), "bands": None}
+    if price and any(p.get("band") for p in people):
+        out["bands"] = [{"band": b, "from_pct": lo, "to_pct": hi,
+                         "adults": sum(p["adults"] or 0 for p in people if p.get("band") == b),
+                         "types": sum(1 for p in people if p.get("band") == b)} for b, lo, hi in BANDS]
+    return out
+
+
 def _fmt_num(n: float) -> str:
     if n >= 1e9:
         return f"{n / 1e9:.1f} billion"
@@ -187,11 +222,17 @@ def panel_text(sheet: dict, people: List[dict]) -> str:
     of = {"city": "share of city adults", "countryside": "share of countryside adults"}.get(scope, "share of adults")
     if scope:
         lines.append(f"The panel is only {scope} people, because the plan can only reach them. The figures above are for the whole country, not for one place.")
-    lines.append(f"PEOPLE TYPES (id | who | {of} | rough income per person per month | has an account):")
+    priced = any(p.get("cost_pct") is not None for p in people)
+    cost_col = " | what the plan would cost them a month, as a share of that income" if priced else ""
+    lines.append(f"PEOPLE TYPES (id | who | {of} | rough income per person per month | has an account{cost_col}):")
     for p in people:
         inc = f"~US${p['monthly_income_usd']:,}" if p["monthly_income_usd"] else "unknown"
         acc = f"~{p['account_pct']:.0f}%" if p["account_pct"] is not None else "unknown"
-        lines.append(f"{p['id']} | {p['label']} | {p['weight'] * 100:.0f}% | {inc} | {acc}")
+        cost = (f" | {p['cost_pct']:g}%" if p.get("cost_pct") is not None else " | unknown") if priced else ""
+        lines.append(f"{p['id']} | {p['label']} | {p['weight'] * 100:.0f}% | {inc} | {acc}{cost}")
+    if priced:
+        lines.append("The last column was computed from the price the owner gave. It is arithmetic, not an estimate: "
+                     "a person's answer must be consistent with it.")
     return "\n".join(lines)
 
 

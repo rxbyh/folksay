@@ -15,14 +15,14 @@ def answers(*lines):
 def test_setup_saves_claude(monkeypatch):
     assert not llm.is_configured()
     said = []
-    assert setup.run(answers("x", "1", "yes", "", ""), said.append)
+    assert setup.run(answers("x", "1", "yes", "", "", ""), said.append)
     assert llm.load_config() == {"backend": "claude"}
     assert llm.is_configured() and any("/login" in line for line in said)
 
 
 def test_setup_api_never_stores_a_key(monkeypatch):
     said = []
-    assert setup.run(answers("2", "", "", "some-model"), said.append)
+    assert setup.run(answers("2", "", "", "some-model", ""), said.append)
     assert llm.load_config() == {"backend": "openai", "model": "some-model", "base_url": "https://api.openai.com/v1"}
     assert "key" not in llm.config_path().read_text().lower()
     assert any("FOLKSAY_API_KEY" in line for line in said)
@@ -34,7 +34,7 @@ def test_setup_api_never_stores_a_key(monkeypatch):
 
 def test_setup_ollama_and_giving_up(monkeypatch):
     monkeypatch.setattr(llm, "_ollama_models", lambda: ["tiny:latest"])
-    assert setup.run(answers("3", ""), lambda line: None)
+    assert setup.run(answers("3", "", ""), lambda line: None)
     assert llm.load_config() == {"backend": "ollama", "model": "tiny:latest"}
     assert llm.pick_backend().model == "tiny:latest"
     assert not setup.run(answers("a", "b", "c"), lambda line: None)
@@ -65,7 +65,7 @@ def test_no_question_without_a_terminal(capsys):
 
 def test_first_run_asks_once(monkeypatch, capsys):
     monkeypatch.setattr(setup, "interactive", lambda: True)
-    monkeypatch.setattr("builtins.input", answers("1", "yes", "", ""))
+    monkeypatch.setattr("builtins.input", answers("1", "yes", "", "", ""))
     setup.ensure()
     assert llm.load_config() == {"backend": "claude"}
     monkeypatch.setattr("builtins.input", lambda p: pytest.fail("asked twice"))
@@ -149,8 +149,9 @@ def test_overpass_html_error_page_is_not_data():
 
 
 def test_setup_saves_claude_model_and_effort(monkeypatch):
-    assert setup.run(answers("1", "yes", "2", "2"), lambda line: None)
-    assert llm.load_config() == {"backend": "claude", "model": "haiku", "effort": "low"}
+    assert setup.run(answers("1", "yes", "2", "2", "3"), lambda line: None)
+    assert llm.load_config() == {"backend": "claude", "model": "haiku", "effort": "low", "depth": "quick"}
+    assert llm.pick_depth() == "quick" and llm.pick_depth("full") == "full" and llm.pick_depth("nonsense") == "quick"
     monkeypatch.setattr(llm.shutil, "which", lambda name: "/bin/claude")
     b = llm.pick_backend()
     assert (b.model, b.effort) == ("haiku", "low")

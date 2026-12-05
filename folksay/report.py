@@ -23,6 +23,21 @@ SHARE = {
 }
 FIND_OUT = "Not in your sentence: find out first"
 EMPTY = "The model did not name any. Send the idea again."
+REACH = "Who could afford it"
+REACH_NOTE = "Worked out by folksay from World Bank figures, with no AI involved. National averages in US dollars: rough, and the same every time you run it."
+REACH_COST = "One customer would pay about US${cost} a month (US${price}, {times} a month)."
+REACH_NO_PRICE = "Give a price to see what share of each group's income it would take (--price, or the options on the page)."
+REACH_ROW = "{who}: about {n} adults, about US${income} a month each"
+REACH_ROW_COST = "{who}: about {n} adults, about US${income} a month each. This would take {pct}% of it"
+REACH_ROW_PLAIN = "{who}: about {n} adults"
+BAND = {
+    "light": "Under 5% of their monthly income: about {n} adults",
+    "heavy": "Between 5% and 15% of their monthly income: about {n} adults",
+    "out": "Over 15% of their monthly income: about {n} adults",
+}
+BAND_NOTE = "The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces."
+TALLY = "Tick a box for each person you ask. Fill it in when they give the answer that changes the plan."
+TYPICAL = "Problems of the kind that stop businesses like this one. They are not a forecast."
 WB_NOTE = "Income per person is folksay's own estimate from World Bank figures, not a World Bank figure."
 
 
@@ -102,6 +117,35 @@ class _Words:
             return self("{k} of the {n} people asked", k=p["asked"], n=(self.r.get("crowd") or {}).get("answered", p["asked"])) + f" ({split})"
         return self(SHARE.get(p.get("scope"), SHARE[None]), pct=f"{p['weight'] * 100:.0f}", country=p["country"])
 
+    def reach(self):
+        """(lead lines, one line per kind of person, band lines). Empty when nothing could be counted."""
+        r = self.r.get("reach")
+        if not r:
+            return [], [], []
+        n = lambda v: i18n.number(v, self.lang)  # noqa: E731
+        g = lambda v: f"{v:,.2f}".rstrip("0").rstrip(".")  # noqa: E731
+        lead = [self(REACH_NOTE)]
+        if r.get("monthly_cost_usd"):
+            lead.append(self(REACH_COST, cost=g(r["monthly_cost_usd"]), price=g(r["price_usd"]), times=g(r["times_per_month"])))
+        else:
+            lead.append(self(REACH_NO_PRICE))
+        rows = []
+        for p in self.r["people"]:
+            if not p.get("adults"):
+                continue
+            who = p.get("short") or p["label"]
+            who = who[:1].upper() + who[1:]
+            if p.get("cost_pct") is not None:
+                rows.append(self(REACH_ROW_COST, who=who, n=n(p["adults"]), income=f"{p['monthly_income_usd']:,}", pct=f"{p['cost_pct']:g}"))
+            elif p.get("monthly_income_usd"):
+                rows.append(self(REACH_ROW, who=who, n=n(p["adults"]), income=f"{p['monthly_income_usd']:,}"))
+            else:
+                rows.append(self(REACH_ROW_PLAIN, who=who, n=n(p["adults"])))
+        bands = [self(BAND[b["band"]], n=n(b["adults"])) for b in r.get("bands") or [] if b.get("band") in BAND]
+        if bands:
+            bands.append(self(BAND_NOTE))
+        return lead, rows, bands
+
     def basis(self, item: dict) -> str:
         if item.get("basis") == "data" and item.get("evidence"):
             return f"{self('Data')}: {item['evidence']}"
@@ -147,7 +191,21 @@ def to_markdown(result: dict) -> str:
     r = result["report"]
     L: List[str] = [f"# folksay · {_(result['mode']['title'])}", "", f"> {result['text']}", ""]
     L += [f"## {_('Your idea, as we understood it')}", "", result["understood"] or f"_{_('(the model gave no summary)')}_", ""]
-    L += [f"## {_('What can stop it')}", ""]
+    lead, rows, bands = _.reach()
+    if rows:
+        L += [f"## {_(REACH)}", "", f"_{' '.join(lead)}_", ""] + [f"- {x}" for x in bands[:-1]]
+        L += ([""] if bands else []) + [f"- {x}" for x in rows] + ([""] + [f"_{bands[-1]}_"] if bands else []) + [""]
+    # the tests come before the problems: they are what the owner can act on this week
+    if r["tests"]:
+        L += [f"## {_('Three tests for this week')}", "", f"_{_(TALLY)}_", ""]
+    for i, t in enumerate(r["tests"], 1):
+        L.append(
+            f"{i}. **{_('Who')}:** {t['who']}  \n   **{_('Ask')}:** {t['ask']}  \n"
+            f"   **{_('Change the plan if')}:** {t['changes_decision_if']}  \n   {'☐ ' * 10}".rstrip()
+        )
+    if r["tests"]:
+        L.append("")
+    L += [f"## {_('What can stop it')}", "", f"_{_(TYPICAL)}_", ""]
     for i, b in enumerate(r["blockers"], 1):
         tag = f" _{_(FIND_OUT)}._" if b.get("kind") == "not_stated" else ""
         L.append(f"{i}. **{b['title']}.**{tag} {b['why']} _({_.basis(b)})_")
@@ -160,14 +218,7 @@ def to_markdown(result: dict) -> str:
         L.append(f"- {imp['change']}{ref}")
     if r["disagreements"]:
         L += ["", f"## {_('Where opinions differ')}", ""] + [f"- {d}" for d in r["disagreements"]]
-    if r["tests"]:
-        L += ["", f"## {_('Three tests for this week')}", ""]
-    for i, t in enumerate(r["tests"], 1):
-        L.append(
-            f"{i}. **{_('Who')}:** {t['who']}  \n   **{_('Ask')}:** {t['ask']}  \n"
-            f"   **{_('Change the plan if')}:** {t['changes_decision_if']}"
-        )
-    # the people come after the answer: what can stop it and what to test are what the reader came for
+    # the people come after the answer: what to test and what can stop it are what the reader came for
     L += ["", f"## {_('What people said')}", "", f"_{_.note()}_", ""]
     for p in result["people"]:
         L.append(f"**{p['short']}** ({p['label']}) · {_.share(p)} · _{_(STANCE_LABEL[p['stance']])}_")
@@ -211,6 +262,8 @@ h2{font-size:1.05rem;margin:2.2em 0 .7em}blockquote{margin:.6em 0 0;font-size:1.
 .who{font-size:.8rem;color:var(--soft)}.quote{margin:.5em 0;font-size:1.02rem}.meta{font-size:.82rem;color:var(--soft);margin:.25em 0 0}
 .tag{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft);margin-inline-start:6px}
 .tag.would_buy,.tag.would_recommend{color:var(--accent);border-color:var(--accent)}
+.tally{display:flex;gap:8px;margin:.6em 0 .2em}.tally i{width:18px;height:18px;border:1.5px solid var(--soft);border-radius:4px;display:block}
+.kit li{margin-bottom:1.1em}@media print{body{background:#fff}.card{break-inside:avoid}}
 li{margin:.45em 0}.note{color:var(--soft);font-size:.85rem}footer{margin-top:3em;border-top:1px solid var(--line);padding-top:1em;color:var(--soft);font-size:.82rem}
 """
 
@@ -246,7 +299,24 @@ def to_html(result: dict) -> str:
         if r["least_interested"]:
             P.append(f"<li>{e(_('Least'))}: " + e("; ".join(_label(result, i) for i in r["least_interested"])) + "</li>")
         P.append("</ul>")
-    H.append(f"<h2>{e(_('What can stop it'))}</h2>")
+    lead, rows, bands = _.reach()
+    if rows:
+        H.append(f"<h2>{e(_(REACH))}</h2><p class='note'>{e(' '.join(lead))}</p>")
+        if bands:
+            H.append("<ul class='bands'>" + "".join(f"<li><strong>{e(x)}</strong></li>" for x in bands[:-1]) + "</ul>")
+        H.append("<ul>" + "".join(f"<li>{e(x)}</li>" for x in rows) + "</ul>")
+        if bands:
+            H.append(f"<p class='note'>{e(bands[-1])}</p>")
+    if r["tests"]:
+        H.append(f"<h2>{e(_('Three tests for this week'))}</h2><p class='note'>{e(_(TALLY))}</p><ol class='kit'>")
+        H += [
+            f"<li><strong>{e(t['who'])}</strong><br>{e(t['ask'])}<br>"
+            f"<span class='note'>{e(_('Change the plan if'))}: {e(t['changes_decision_if'])}</span>"
+            f"<div class='tally' aria-hidden='true'>{'<i></i>' * 10}</div></li>"
+            for t in r["tests"]
+        ]
+        H.append("</ol>")
+    H.append(f"<h2>{e(_('What can stop it'))}</h2><p class='note'>{e(_(TYPICAL))}</p>")
     if r["blockers"]:
         H.append("<ol>")
         H += [f"<li><strong>{e(b['title'])}.</strong>" + (f" <span class='tag'>{e(_(FIND_OUT))}</span>" if b.get("kind") == "not_stated" else "")
@@ -260,15 +330,6 @@ def to_html(result: dict) -> str:
         H.append("</ul>")
     if r["disagreements"]:
         H.append(f"<h2>{e(_('Where opinions differ'))}</h2><ul>" + "".join(f"<li>{e(d)}</li>" for d in r["disagreements"]) + "</ul>")
-    if r["tests"]:
-        H.append(f"<h2>{e(_('Three tests for this week'))}</h2><ol>")
-    H += [
-        f"<li><strong>{e(t['who'])}</strong><br>{e(t['ask'])}<br>"
-        f"<span class='note'>{e(_('Change the plan if'))}: {e(t['changes_decision_if'])}</span></li>"
-        for t in r["tests"]
-    ]
-    if r["tests"]:
-        H.append("</ol>")
     H += P
     if result["experts"]:
         H.append(f"<h2>{e(_('What the specialists saw'))}</h2>")

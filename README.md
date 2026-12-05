@@ -9,8 +9,10 @@ folksay itself is free (MIT, no dependencies). The answers are written by an AI 
 folksay answers as the people who would have to pay for the idea, and shows who would not. It is not a better critic than a blunt question to the same AI: in our own test it named what later closed real businesses no more often, at about thirteen times the cost (see [Limits](#limits-you-should-know)). What it adds is the panel: who is in your country, what they earn, and which of them the idea leaves out.
 
 ```
-folksay "Healthy lunches for offices in Mexico City, 6 dollars each"
+folksay "Healthy lunches for offices in Mexico City" --price 6 --times 8
 ```
+
+Give it a price and how often a customer would pay, and before any AI is asked folksay works out, from World Bank figures, what that costs each kind of person as a share of their income and how many adults that is. The same figures every time, with their source. Then the AI writes what those people might say and three tests to run with real ones.
 
 ![A review in the folksay page: an idea is typed, the people answer, and what can stop the idea is shown first](https://raw.githubusercontent.com/rxbyh/folksay/main/assets/demo.gif)
 
@@ -20,7 +22,7 @@ _A real review written by Claude, replayed in the local page. The replay is fast
 
 - **Everyday people first.** Up to 12 kinds of people by default (20 with `--people`), shared between the countries you name and weighted by their share of adults. They speak in the first person, in plain words. A few specialists (costs, competition, permits) add a short section.
 - **Who the people are comes from data.** People types, their share of adults and their income come from World Bank figures: age, city or countryside, income tier, access to an account and to the internet. What each of them says is written by the model.
-- **Three model calls per review**, however many people or countries (two without the specialists, about 12 in the experimental crowd mode). Repeating a review costs nothing: answers are cached.
+- **You choose how much the AI writes.** Full (the default): people, specialists and a summary, three model calls. Without the specialists: two. Quick: short answers, three problems and three tests in one call, the cheapest. Choose in `folksay setup`, on the page, or with `--depth`. The table of who could afford it uses no AI and is the same in all three. Repeating a review costs nothing: answers are cached.
 - **No score, no go/no-go.** A number would pretend to a precision that does not exist.
 
 > folksay does not predict whether an idea will work and does not replace talking to customers. It is a way to get to those conversations better prepared.
@@ -61,6 +63,8 @@ The options people use most:
 | Option | What it does |
 | --- | --- |
 | `--country` | The country to build the panel from. Repeat it for up to three |
+| `--price 6 --times 8` | What one customer pays each time, in US dollars, and how many times a month. Fills in the table of who could afford it |
+| `--depth quick` | How much the AI writes: `full`, `lean` (no specialists) or `quick` (one call) |
 | `--zone`, `--competitors` | Your area and who you compete with, in your own words. Sent to no map service |
 | `-o report.html` | Saves the report as one file (`.html`, `.md` or `.json`) |
 | `--lang es` | Headings and answers in that language (`es`, `zh`, `hi`, `ar`) |
@@ -86,10 +90,10 @@ folksay is an independent project. It is not affiliated with, sponsored by or en
 ## What a review contains
 
 1. **Your idea, as we understood it.** One sentence, to catch misunderstandings.
-2. **What can stop it.** Three problems of the kind that stop businesses like this one, each marked as resting on a figure or on an assumption.
-3. **Concrete improvements.**
-4. **Where opinions differ.** Disagreement is shown, not averaged.
-5. **Three tests for this week.** Who to ask, what to ask, and which answer should change the plan.
+2. **Who could afford it.** For each kind of person: how many adults they are, what they earn a month, and, if you gave a price, what share of that it would take. Worked out in code, with no AI.
+3. **Three tests for this week.** Who to ask, what to ask, and which answer should change the plan. The saved report prints them with boxes to tick as you ask.
+4. **What can stop it.** Three problems of the kind that stop businesses like this one, each marked as resting on a figure or on an assumption.
+5. **Concrete improvements**, and **where opinions differ**. Disagreement is shown, not averaged. (Not in a quick review.)
 6. **What people said.** One card per kind of person: who they are and the share of adults they stand for.
 7. **Who would want it most and least.** Hypotheses to test.
 8. **What the specialists saw.** Short. Turn it off with `--no-experts`.
@@ -101,6 +105,8 @@ How the prompts are built to avoid flattery is in [docs/how-it-works.md](https:/
 
 - **Not validated yet.** This is a first version. A look-back at twenty real businesses, ten of which later closed, found that a folksay review was no better than asking the model one direct question at naming what closed them, and that neither could tell a business that closed from a similar one still running. The rules were written down before the run and the full result is in [docs/lookback.md](https://github.com/rxbyh/folksay/blob/main/docs/lookback.md). What folksay is built for, showing who would buy and what to ask real people first, has not been tested yet. Feedback from people who try it on a real idea is the most useful thing you can send: open an issue.
 - **National averages.** Figures describe a whole country and hide differences inside it.
+- **The price table is arithmetic on averages.** It divides your price by an estimated income per person. It knows nothing about household size, prices in your city, or what the purchase would replace. The 5% and 15% lines it uses are a reading aid chosen by folksay, not a finding.
+- **Answers change between runs.** In our test the share of the panel saying yes moved by up to 28 points between two runs of the same idea. That is why the page shows how many kinds of people gave each answer and no percentage.
 - **Rough weights.** Shares multiply age, place and income as if they were independent. They are not.
 - **Income is a proxy.** "Income per person per month" is national income per person scaled by each tier's share of income. It is not a household survey.
 - **Not advice.** Points about permits, tax or money are prompts to check with a professional.

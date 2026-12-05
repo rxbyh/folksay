@@ -20,7 +20,7 @@
   <main id="chat" aria-live="polite">
     <section id="hello">
       <h1 data-i18n>Tell me your idea like you’d tell a friend.</h1>
-      <p class="muted" data-i18n>A panel of everyday people, built from public statistics for your country, says what they think. Then you get the three things most likely to stop it and three tests to run with real people this week.</p>
+      <p class="muted" data-i18n>A panel of everyday people, built from public statistics for your country, says what they think. You see how many of them could afford it, and you get three tests to run with real people this week.</p>
       <div id="examples"></div>
     </section>
   </main>
@@ -33,6 +33,11 @@
   <details id="more">
     <summary data-i18n>Your area and other options (optional)</summary>
     <div class="panel">
+      <div class="pair">
+        <label><span data-i18n>What one customer pays each time (US dollars)</span><input id="price" inputmode="decimal" placeholder="6"></label>
+        <label><span data-i18n>Times a month</span><input id="times" inputmode="decimal" placeholder="1"></label>
+      </div>
+      <p class="note" data-i18n>With a price, folksay works out what share of each group's income it would take. No AI is used for that part.</p>
       <label><span data-i18n>Neighbourhood or city</span><input id="zone" dir="auto" data-i18n-ph placeholder="Roma Norte, Mexico City"></label>
       <label class="check"><input id="usemap" type="checkbox"> <span data-i18n>Show my area on a map (uses OpenStreetMap)</span></label>
       <label class="check"><input id="osm" type="checkbox"> <span data-i18n>Also count nearby businesses (experimental)</span></label>
@@ -41,6 +46,8 @@
         <select id="where"><option value="all" data-i18n>The whole country</option><option value="city" data-i18n>City people only</option><option value="countryside" data-i18n>Countryside people only</option></select></label>
       <label><span data-i18n>Competitors you already know</span><input id="competitors" dir="auto" data-i18n-ph placeholder="Two salad bars and the office canteen"></label>
       <p class="note" data-i18n>Describe them by what they are. There is no need to name a business or a person.</p>
+      <label><span data-i18n>How much the AI writes</span>
+        <select id="depth"><option value="" data-i18n>Your saved choice</option><option value="full" data-i18n>Full: people, specialists and summary (3 requests)</option><option value="lean" data-i18n>Without the specialists (2 requests, about a third less)</option><option value="quick" data-i18n>Quick: short answers, problems and tests (1 request, the cheapest)</option></select></label>
       <details id="advanced">
         <summary data-i18n>Advanced</summary>
         <label class="check"><input id="detailed" type="checkbox"> <span data-i18n>Ask a bigger panel: up to 20 kinds of people instead of 12 (longer answers)</span></label>

@@ -14,11 +14,9 @@ folksay "Healthy lunches for offices in Mexico City" --price 6 --times 8
 
 Give it a price and how often a customer would pay, and before any AI is asked folksay works out, from World Bank figures, what that costs each kind of person as a share of their income and how many adults that is. The same figures every time, with their source. Then the AI writes what those people might say and three tests to run with real ones.
 
-![A review in the folksay page: an idea is typed, the people answer, and what can stop the idea is shown first](https://raw.githubusercontent.com/rxbyh/folksay/main/assets/demo.gif)
+![A review in the folksay page: an idea and a price are typed, a table shows how many adults could afford it, then come three tests to run with real people and the problems to expect](https://raw.githubusercontent.com/rxbyh/folksay/main/assets/demo.gif)
 
-_A real review written by Claude, replayed in the local page. The replay is faster than a real run, which takes about a minute._
-
-[Watch it with sound](https://github.com/rxbyh/folksay/blob/main/assets/demo.mp4) (24 seconds).
+_A real review written by Claude, replayed in the local page. The table of who could afford it is computed live by folksay. The replay is faster than a real run, which takes about a minute._
 
 - **Everyday people first.** Up to 12 kinds of people by default (20 with `--people`), shared between the countries you name and weighted by their share of adults. They speak in the first person, in plain words. A few specialists (costs, competition, permits) add a short section.
 - **Who the people are comes from data.** People types, their share of adults and their income come from World Bank figures: age, city or countryside, income tier, access to an account and to the internet. What each of them says is written by the model.

@@ -1,8 +1,10 @@
 import json
 import os
+import re
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 
 import pytest
@@ -747,3 +749,109 @@ def test_error_page_from_the_world_bank_is_not_cached_as_no_data(monkeypatch):
     sheet = worldbank.market_sheet(TESTLAND, page)
     assert sheet.get("incomplete") and "income_share_q1" in sheet["missing"]
     assert "income_share_q1" in worldbank.market_sheet(TESTLAND)["figures"]  # asked again, not read from a bad cache
+
+
+# --- tools/lookback.py: the look-back test itself, offline -----------------------------------
+
+def _lookback(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("lookback", Path(__file__).resolve().parent.parent / "tools" / "lookback.py")
+    lb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lb)
+    cases = {"cases": [
+        {"id": "t1", "pair": "p1", "outcome": "closed", "country": "Testland", "where": "city",
+         "idea": "Lunches delivered to offices in Testland", "cause": "Too few orders."},
+        {"id": "t2", "pair": "p1", "outcome": "running", "country": "Testland", "where": "city",
+         "idea": "Dinners delivered to homes in Testland"},
+        {"id": "t3", "pair": "p2", "outcome": "closed", "country": "Testland", "where": "all",
+         "idea": "A sock shop in Testland", "cause": "A row with the bank."},
+        {"id": "t4", "pair": "p2", "outcome": "running", "country": "Testland", "where": "all",
+         "idea": "A hat shop in Testland"},
+    ]}
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps(cases), encoding="utf-8")
+    monkeypatch.setattr(lb, "CASES", path)
+
+    class Judge(ScriptedBackend):
+        """Says yes to whichever statement is the real reason of a closed lunch case, wherever it sits."""
+
+        def complete(self, system, prompt, tag=""):
+            if tag == "lookback-direct":
+                self.seen.append((tag, system, prompt))
+                return json.dumps({"blockers": [{"title": f"p{i}", "why": "because"} for i in range(3)]}), {"input_tokens": 7, "output_tokens": 3}
+            if tag == "lookback-recognise":
+                self.seen.append((tag, system, prompt))
+                return json.dumps({"recognised": "sock" in prompt, "name": "Sockco" if "sock" in prompt else "", "status": "closed"}), {}
+            if tag == "lookback-judge":
+                self.seen.append((tag, system, prompt))
+                items = []
+                for n, block in enumerate(prompt.split("ITEM ")[1:], 1):
+                    a = block.split("Statement A: ")[1].split("\n")[0]
+                    b = block.split("Statement B: ")[1].split("\n")[0]
+                    items.append({"n": n, "a": "yes" if a == "Too few orders." else "no", "b": "yes" if b == "Too few orders." else "no"})
+                return json.dumps({"items": items}), {}
+            return super().complete(system, prompt, tag)
+
+    backend = Judge()
+    monkeypatch.setattr(lb.llm, "pick_backend", lambda name=None, model=None, effort=None: backend)
+    return lb, backend, tmp_path / "out.json"
+
+
+def test_lookback_runs_judges_blind_and_resumes(tmp_path, monkeypatch, capsys):
+    lb, backend, out = _lookback(tmp_path, monkeypatch)
+    assert lb.main(["--run", "scripted:test", "--runs", "2", "--max-reviews", "3", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert sum(k.split("|")[1] == "folksay" for k in state["runs"]) == 3  # stopped where it was told to
+    assert set(state["runs"]) == set(state["judgements"])
+    assert "runs are still missing" in capsys.readouterr().out
+
+    assert lb.main(["--run", "scripted:test", "--runs", "2", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert len(state["runs"]) == 4 * 2 * 2 and set(state["runs"]) == set(state["judgements"])
+    assert sum(tag == "lookback-recognise" for tag, _, _ in backend.seen) == 4  # asked once, not again on resuming
+    # the judge is told neither who wrote a list nor how the business ended
+    for tag, _, prompt in backend.seen:
+        if tag == "lookback-judge":
+            assert not re.search(r"folksay|direct|closed|running|outcome|t[1-4]\b", prompt)
+    # the real reason of the lunch case is found whichever position it was shown in; its twin gets the same reason
+    j = state["judgements"]
+    assert all(j[k]["real"] == "yes" and j[k]["borrowed"] == "no" for k in j if k.startswith(("t1|", "t2|")))
+    assert all(j[k]["real"] == "no" and j[k]["borrowed"] == "yes" for k in j if k.startswith(("t3|", "t4|")))
+    s = lb.summarise(*lb.load_cases()[:1], state)
+    assert s["folksay"]["hit_cases"] == 1 and s["folksay"]["closed_cases"] == 2
+    assert s["direct"]["twin"].count("yes") == 2 and len(s["direct"]["twin"]) == 4
+    assert lb.summarise(lb.load_cases()[0], state, {"t3", "t4"})["folksay"]["borrowed"].count("yes") == 0
+    text = capsys.readouterr().out
+    assert "recognised 1 of 4" in text and "Leaving out" in text
+
+
+def test_lookback_refuses_results_from_other_cases_and_skips_unfair_runs(tmp_path, monkeypatch, capsys):
+    lb, backend, out = _lookback(tmp_path, monkeypatch)
+    monkeypatch.setattr(worldbank, "_http_json", lambda url, timeout=20.0: fake_worldbank(url, timeout, missing=("SI.DST.FRST.20",)))
+    assert lb.main(["--run", "scripted:test", "--runs", "1", "--cases", "t1", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert not state["runs"] and "figures missing" in state["failed"]["t1|folksay|1"]  # no direct run without its review
+
+    lb.CASES.write_text(lb.CASES.read_text(encoding="utf-8").replace("sock", "scarf"), encoding="utf-8")
+    assert lb.main(["--run", "scripted:test", "-o", str(out)]) == 2
+    assert "different cases file" in capsys.readouterr().err
+
+
+def test_lookback_cases_file_is_balanced_and_gives_nothing_away():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("lookback", Path(__file__).resolve().parent.parent / "tools" / "lookback.py")
+    lb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lb)
+    cases, _ = lb.load_cases()
+    assert len(cases) == 20 and sum(c["outcome"] == "closed" for c in cases) == 10
+    pairs = {}
+    for c in cases:
+        pairs.setdefault(c["pair"], []).append(c)
+        assert ("cause" in c) == (c["outcome"] == "closed")
+        assert c["real"] != c["borrowed"]
+        assert not re.search(r"clos|shut|fail|bankrupt|surviv|still|success", c["idea"], re.I)
+    for a, b in pairs.values():
+        assert {a["outcome"], b["outcome"]} == {"closed", "running"}
+        assert a["country"] == b["country"] and a["where"] == b["where"]

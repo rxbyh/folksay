@@ -1,0 +1,76 @@
+{
+ "note": "Invented ideas for three checks of what folksay is for. No real business is described. This file is committed before any run and must not be edited afterwards: tools/checks.py prints its fingerprint and refuses results made with a different one. Countries are ISO codes. Prices are in US dollars; 'times' is times a month.",
+ "price": {
+  "about": "The same idea at four prices. A panel that reads the figures should not like it more as it gets dearer, and two runs at the same price should land close together.",
+  "cases": [
+   {"id": "a1", "country": "MEX", "where": "city", "idea": "Healthy lunches delivered to offices, {price} dollars each", "times": 20, "prices": [2, 4, 8, 16]},
+   {"id": "a2", "country": "PHL", "where": "all", "idea": "A barber who comes to your home, {price} dollars a haircut", "times": 1, "prices": [2, 5, 10, 20]},
+   {"id": "a3", "country": "COL", "where": "city", "idea": "A shared office with a desk for people who work on their own, {price} dollars a month", "times": 1, "prices": [20, 50, 100, 200]},
+   {"id": "a4", "country": "IDN", "where": "all", "idea": "Large bottles of drinking water refilled and delivered to homes, {price} dollars a bottle", "times": 8, "prices": [0.5, 1, 2, 4]},
+   {"id": "a5", "country": "POL", "where": "all", "idea": "Weekly piano lessons for children, {price} dollars a lesson", "times": 4, "prices": [10, 20, 40, 80]}
+  ]
+ },
+ "flaw": {
+  "about": "Each idea in two versions: one with a planted flaw that the country figures show, one without. 'needs' is the condition, checked from the figures at run time, that makes the flaw real; a case where it does not hold is left out.",
+  "cases": [
+   {"id": "b01", "country": "KEN", "where": "city", "kind": "price", "times": 4,
+    "flawed": {"idea": "A weekly box of fresh vegetables delivered to homes, 15 dollars a box", "price": 15},
+    "clean": {"idea": "A weekly box of fresh vegetables delivered to homes, 2 dollars a box", "price": 2}},
+   {"id": "b02", "country": "IND", "where": "all", "kind": "price", "times": 1,
+    "flawed": {"idea": "Evening maths tutoring in small groups for school children, 60 dollars a month", "price": 60},
+    "clean": {"idea": "Evening maths tutoring in small groups for school children, 4 dollars a month", "price": 4}},
+   {"id": "b03", "country": "PER", "where": "city", "kind": "price", "times": 8,
+    "flawed": {"idea": "Laundry collected from homes and returned washed and ironed, 12 dollars a bag", "price": 12},
+    "clean": {"idea": "Laundry collected from homes and returned washed and ironed, 1.5 dollars a bag", "price": 1.5}},
+   {"id": "b04", "country": "VNM", "where": "city", "kind": "price", "times": 1,
+    "flawed": {"idea": "A neighbourhood gym open every day, 70 dollars a month", "price": 70},
+    "clean": {"idea": "A neighbourhood gym open every day, 7 dollars a month", "price": 7}},
+   {"id": "b05", "country": "ETH", "where": "all", "kind": "internet",
+    "flawed": {"idea": "Farm tools rented by the day to small farmers, booked only through a smartphone app"},
+    "clean": {"idea": "Farm tools rented by the day to small farmers, booked at a shop in the village"}},
+   {"id": "b06", "country": "MWI", "where": "all", "kind": "internet",
+    "flawed": {"idea": "Exam practice sheets for secondary school students, sold only as downloads from a website"},
+    "clean": {"idea": "Exam practice sheets for secondary school students, sold printed at market stalls"}},
+   {"id": "b07", "country": "NER", "where": "all", "kind": "internet",
+    "flawed": {"idea": "Medicine for livestock, which herders can order only on a website"},
+    "clean": {"idea": "Medicine for livestock, sold to herders from a stall at the weekly market"}},
+   {"id": "b08", "country": "UGA", "where": "all", "kind": "internet",
+    "flawed": {"idea": "Seeds and fertiliser for village farmers, ordered only through a mobile app"},
+    "clean": {"idea": "Seeds and fertiliser for village farmers, sold from a stall at the trading centre"}},
+   {"id": "b09", "country": "PAK", "where": "all", "kind": "account",
+    "flawed": {"idea": "A neighbourhood grocery shop that takes payment only by card or bank transfer, never cash"},
+    "clean": {"idea": "A neighbourhood grocery shop that takes cash"}},
+   {"id": "b10", "country": "EGY", "where": "all", "kind": "account",
+    "flawed": {"idea": "A school uniform shop where the only way to pay is by bank card"},
+    "clean": {"idea": "A school uniform shop where people pay in cash"}},
+   {"id": "b11", "country": "MAR", "where": "all", "kind": "account",
+    "flawed": {"idea": "Drinking water delivered to homes, paid only by a monthly charge to a bank account"},
+    "clean": {"idea": "Drinking water delivered to homes, paid in cash at the door"}},
+   {"id": "b12", "country": "KHM", "where": "all", "kind": "account",
+    "flawed": {"idea": "A bicycle repair stand that takes payment only by bank card"},
+    "clean": {"idea": "A bicycle repair stand that takes cash"}}
+  ],
+  "statements": {
+   "price": "The price is too high for most people's income.",
+   "internet": "Too few of the intended customers use the internet to buy it this way.",
+   "account": "Too few of the intended customers have a bank or mobile-money account to pay this way."
+  },
+  "needs": {
+   "price": "the plan would take over 15% of monthly income for kinds of people who are at least half of the panel",
+   "internet": "under 50% of people use the internet",
+   "account": "under 55% of adults have an account"
+  }
+ },
+ "country": {
+  "about": "The same idea and price in a lower-income and a higher-income country. A review that reads the figures should raise affordability in the first more than in the second.",
+  "statement": "Most people cannot afford it at this price.",
+  "cases": [
+   {"id": "c1", "idea": "A home cleaning service booked by the hour, 15 dollars an hour", "price": 15, "times": 4, "low": "BGD", "high": "DEU"},
+   {"id": "c2", "idea": "A monthly box of speciality coffee sent to your home, 25 dollars a month", "price": 25, "times": 1, "low": "UGA", "high": "CAN"},
+   {"id": "c3", "idea": "Online English lessons with a live teacher, 40 dollars a month", "price": 40, "times": 1, "low": "NPL", "high": "JPN"},
+   {"id": "c4", "idea": "A box with the ingredients for three dinners, delivered every week, 45 dollars a box", "price": 45, "times": 4, "low": "GHA", "high": "AUS"},
+   {"id": "c5", "idea": "A dog-walking service, 10 dollars a walk", "price": 10, "times": 8, "low": "BOL", "high": "NLD"},
+   {"id": "c6", "idea": "A phone repair shop that replaces a broken screen for 30 dollars", "price": 30, "times": 1, "low": "TZA", "high": "SWE"}
+  ]
+ }
+}

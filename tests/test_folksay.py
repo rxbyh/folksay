@@ -884,6 +884,7 @@ def test_reach_is_worked_out_in_code_before_any_model_call(backend):
     # the model is handed the computed share and told it is arithmetic
     people_prompt = next(p for tag, _, p in backend.seen if tag == "people")
     assert "| 12.8%" in people_prompt and "arithmetic, not an estimate" in people_prompt
+    assert "US$6 each time, 8 times a month, so about US$48 a month" in people_prompt
     assert "do not give everyone the same stance" not in people_prompt
 
 
@@ -931,3 +932,114 @@ def test_depth_comes_from_the_flag_then_the_saved_choice(capsys, monkeypatch):
     assert cli.main(["Lunches in Testland", "--depth", "full"]) == 0
     assert seen == [(True, False, 6.0, 8.0), (False, False, None, 1), (False, True, None, 1), (True, False, None, 1)]
     assert "Who could afford it" in capsys.readouterr().out
+
+
+# --- tools/checks.py: the three cheap checks, offline ----------------------------------------
+
+def _checks(tmp_path, monkeypatch, flaw_price=400):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("checks", Path(__file__).resolve().parent.parent / "tools" / "checks.py")
+    ck = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ck)
+    cases = {
+        "price": {"cases": [{"id": "a1", "country": "TST", "where": "city", "idea": "Lunches, {price} dollars each", "times": 20, "prices": [2, 40]}]},
+        "flaw": {"statements": {"price": "Too dear for most people.", "internet": "Too few people are online."}, "cases": [
+            {"id": "b1", "country": "TST", "kind": "price", "times": 1,
+             "flawed": {"idea": "A gym, dear", "price": flaw_price}, "clean": {"idea": "A gym, cheap", "price": 5}},
+            # 78% of Testland is online, so this flaw is not in the figures and the case is left out
+            {"id": "b2", "country": "TST", "kind": "internet", "flawed": {"idea": "Tools by app"}, "clean": {"idea": "Tools at a shop"}},
+        ]},
+        "country": {"statement": "Most people cannot afford it.", "cases": [
+            {"id": "c1", "idea": "Dog walking, 10 dollars", "price": 10, "times": 8, "low": "TST", "high": "TL"}]},
+    }
+    path = tmp_path / "checks_cases.json"
+    path.write_text(json.dumps(cases), encoding="utf-8")
+    monkeypatch.setattr(ck, "CASES", path)
+
+    class Model(ScriptedBackend):
+        def complete(self, system, prompt, tag=""):
+            if tag == "check-direct":
+                self.seen.append((tag, system, prompt))
+                return json.dumps({"blockers": [{"title": f"p{i}", "why": "because"} for i in range(3)]}), {"input_tokens": 7, "output_tokens": 3}
+            if tag == "check-judge":
+                self.seen.append((tag, system, prompt))
+                blocks = prompt.split("ITEM ")[1:]
+                return json.dumps({"items": [{"n": n, "answer": "yes" if "dear" in b.split("Statement:")[0] else "no"} for n, b in enumerate(blocks, 1)]}), {}
+            return super().complete(system, prompt, tag)
+
+    backend = Model()
+    monkeypatch.setattr(ck.llm, "pick_backend", lambda name=None, model=None, effort=None: backend)
+    return ck, backend, tmp_path
+
+
+def test_checks_price_counts_without_a_judge_and_resumes(tmp_path, monkeypatch, capsys):
+    ck, backend, tmp = _checks(tmp_path, monkeypatch)
+    out = tmp / "price.json"
+    assert ck.main(["price", "--run", "demo:", "--runs", "2", "--max-reviews", "3", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert len(state["runs"]) == 3 and "1 runs are still missing" in capsys.readouterr().out
+    assert ck.main(["price", "--run", "demo:", "--runs", "2", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert sorted(state["runs"]) == ["a1|0|folksay|1", "a1|0|folksay|2", "a1|1|folksay|1", "a1|1|folksay|2"]
+    assert not any(tag.startswith("check-") for tag, _, _ in backend.seen)  # counting only
+    people = [p for tag, _, p in backend.seen if tag == "people"]
+    assert len(people) == 4 and "US$40 each time, 20 times a month" in people[-1]
+    printed = capsys.readouterr().out
+    assert "1 of 1 ideas" in printed and "Result: " in printed
+    # another depth is another experiment: it may not be mixed into the same file
+    assert ck.main(["price", "--run", "demo:", "--depth", "quick", "-o", str(out)]) == 2
+
+
+def test_checks_flaw_leaves_out_flaws_the_figures_do_not_show(tmp_path, monkeypatch, capsys):
+    ck, backend, tmp = _checks(tmp_path, monkeypatch)
+    out = tmp / "flaw.json"
+    assert ck.main(["flaw", "--run", "demo:", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert state["valid"]["b1"]["real"] is True and state["valid"]["b2"]["real"] is False
+    assert sorted(state["runs"]) == ["b1|clean|direct|1", "b1|clean|folksay|1", "b1|flawed|direct|1", "b1|flawed|folksay|1"]
+    direct = [p for tag, _, p in backend.seen if tag == "check-direct"]
+    assert all("PEOPLE TYPES" in p for p in direct)  # the direct question is given the same figures
+    judge = [p for tag, _, p in backend.seen if tag == "check-judge"]
+    assert len(judge) == 1 and "folksay" not in judge[0].lower() and "flawed" not in judge[0] and "Too dear for most people." in judge[0]
+    s = ck.summarise("flaw", *ck.load_cases()[:1], state)
+    assert s["of"] == 1 and s["left_out"] == ["b2"]
+    assert s["tally"]["folksay"] == {"caught": 1, "false_alarms": 0} and s["passed"] is False  # both arms caught it: no lead of 3
+    assert "Left out" in capsys.readouterr().out
+    # a cheap "flaw" that the figures do not show is left out too, before any model is asked
+    (tmp_path / "again").mkdir()
+    ck2, backend2, tmp2 = _checks(tmp_path / "again", monkeypatch, flaw_price=6)
+    assert ck2.main(["flaw", "--run", "demo:", "-o", str(tmp2 / "flaw.json")]) == 0
+    assert not backend2.seen
+
+
+def test_checks_country_and_refuses_other_cases(tmp_path, monkeypatch, capsys):
+    ck, backend, tmp = _checks(tmp_path, monkeypatch)
+    out = tmp / "country.json"
+    assert ck.main(["country", "--run", "demo:", "--runs", "1", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert len(state["runs"]) == 4 and len(state["judgements"]) == 4
+    assert "0 of 1" in capsys.readouterr().out
+    assert ck.main(["country", "--summary", "-o", str(out)]) == 0
+    ck.CASES.write_text(ck.CASES.read_text(encoding="utf-8").replace("Dog walking", "Cat walking"), encoding="utf-8")
+    assert ck.main(["country", "--run", "demo:", "-o", str(out)]) == 2
+
+
+def test_checks_cases_file_is_complete():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("checks", Path(__file__).resolve().parent.parent / "tools" / "checks.py")
+    ck = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ck)
+    cases, _ = ck.load_cases()
+    assert len(cases["price"]["cases"]) == 5 and all(c["prices"] == sorted(c["prices"]) and len(c["prices"]) == 4 for c in cases["price"]["cases"])
+    kinds = [c["kind"] for c in cases["flaw"]["cases"]]
+    assert {k: kinds.count(k) for k in set(kinds)} == {"price": 4, "internet": 4, "account": 4}
+    assert set(kinds) == set(cases["flaw"]["statements"])
+    assert len(cases["country"]["cases"]) == 6
+    ids = [c["id"] for part in ("price", "flaw", "country") for c in cases[part]["cases"]]
+    assert len(ids) == len(set(ids))
+    for part, runs in ck.RUNS.items():
+        keys = [u["key"] for u in ck.units(part, cases, runs)]
+        assert len(keys) == len(set(keys))
+    assert sum(u["arm"] == "folksay" for u in ck.units("price", cases, 3)) == 60

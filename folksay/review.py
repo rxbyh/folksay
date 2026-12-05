@@ -322,6 +322,10 @@ def review(
     for sheet in sheets:
         market_blocks.append(panel.panel_text(sheet, [p for p in people if p["country"] == sheet["name"]]))
     market = "\n\n".join(market_blocks)
+    if price:
+        # the model must know the price itself, not only what it adds up to in a month
+        market += (f"\n\nPRICE, as given by the owner: US${price:g} each time, {times:g} time{'s' if times != 1 else ''} a month, "
+                   f"so about US${price * times:g} a month for one customer. Treat it as part of the plan.")
     markets_public = [
         {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
          "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets

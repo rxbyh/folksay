@@ -1,0 +1,148 @@
+<p align="center"><img src="https://raw.githubusercontent.com/rxbyh/folksay/main/assets/folksay-mark.svg" alt="folksay logo: a speech bubble made of many dots" width="200"></p>
+
+# folksay
+
+**Describe a business idea in one sentence. A panel of simulated everyday people, built from World Bank figures for your country, reacts to it. You get the three things most likely to stop it and three tests to run with real people this week. The people are simulated: an AI model writes their answers.**
+
+folksay itself is free (MIT, no dependencies). The answers are written by an AI you choose: your Claude plan through Claude Code (no API key), any OpenAI-compatible service, or a free local model with Ollama. The page and the report come in English, Spanish, Chinese, Hindi and Arabic.
+
+Ask an AI "is my idea good?" and you usually get a compliment. folksay is built to do the opposite: it answers as the people who would have to pay for it, and shows who would not.
+
+```
+folksay "Healthy lunches for offices in Mexico City, 6 dollars each"
+```
+
+![A review in the folksay page: an idea is typed, the people answer, and what can stop the idea is shown first](https://raw.githubusercontent.com/rxbyh/folksay/main/assets/demo.gif)
+
+_A real review written by Claude, replayed in the local page. The replay is faster than a real run, which takes about a minute._
+
+[Watch it with sound](https://github.com/rxbyh/folksay/blob/main/assets/demo.mp4) (24 seconds).
+
+- **Everyday people first.** Up to 12 kinds of people by default (20 with `--people`), shared between the countries you name and weighted by their share of adults. They speak in the first person, in plain words. A few specialists (costs, competition, permits) add a short section.
+- **Built from data, not invented characters.** People types come from World Bank figures: age, city or countryside, income tier, access to an account and to the internet.
+- **Three model calls per review**, however many people or countries (two without the specialists, about 12 in the experimental crowd mode). Repeating a review costs nothing: answers are cached.
+- **No score, no go/no-go.** A number would pretend to a precision that does not exist.
+
+> folksay does not predict whether an idea will work and does not replace talking to customers. It is a cheap filter that gets you to those conversations better prepared.
+
+## Install
+
+1. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/). folksay needs nothing else.
+2. Open a terminal (on Windows: PowerShell).
+3. Paste this and press Enter:
+
+```
+pip install https://github.com/rxbyh/folksay/archive/main.zip
+```
+
+4. Type `folksay`. A page opens in your browser. The first time, it asks in the terminal which AI should write the answers. If the command is not found, type `python -m folksay` instead.
+
+To look around before choosing an AI, run `folksay web --backend demo`. The answers are canned examples, not a review of your idea; the country figures are real and are fetched from the World Bank.
+
+**Update:** `pip install --force-reinstall https://github.com/rxbyh/folksay/archive/main.zip`. **Remove:** `pip uninstall folksay`, then delete the two folders listed under "Privacy".
+
+## Use
+
+**In the browser.** `folksay` (or `folksay web`) opens a chat page that runs on your own computer (`127.0.0.1`). Write your idea and the answers appear as messages. Under "Your area and other options" you can add your neighbourhood and the competitors you know. The page follows your browser's language and you can change it at the top.
+
+**In the terminal.**
+
+```
+folksay "A mobile bike repair van in Rotterdam, Netherlands, 25 euros a visit"
+folksay "Dog walking, 5 dollars a walk" --country Kenya --zone "Kilimani, Nairobi" --competitors "two neighbours do it informally"
+folksay "..." -o report.html
+folksay compare "Lunches in Peru for 6 dollars" "Lunches in Peru for 4 dollars"
+```
+
+Write in your own language: the answers come back in it. If folksay cannot tell which country you mean, it asks.
+
+The options people use most:
+
+| Option | What it does |
+| --- | --- |
+| `--country` | The country to build the panel from. Repeat it for up to three |
+| `--zone`, `--competitors` | Your area and who you compete with, in your own words. Sent to no map service |
+| `-o report.html` | Saves the report as one file (`.html`, `.md` or `.json`) |
+| `--lang es` | Headings and answers in that language (`es`, `zh`, `hi`, `ar`) |
+| `--mode name`, `--mode price` | Review candidate names or a price instead of the whole idea (experimental) |
+
+Everything else (panel size, the map, area counts, the crowd, effort, cache) is in [docs/options.md](https://github.com/rxbyh/folksay/blob/main/docs/options.md). folksay only reviews small-business decisions. Politics, health advice, opinions about real people and personal legal or financial decisions are refused.
+
+## Choose your AI
+
+The first time, folksay asks which AI should write the answers and remembers it. Change it with `folksay setup`, or for one run with `--backend`.
+
+| Choice | Needs | Your idea goes to |
+| --- | --- | --- |
+| Claude, through Claude Code | Claude Code installed and signed in with your plan. No API key | Anthropic |
+| Another AI service | `FOLKSAY_BASE_URL`, `FOLKSAY_MODEL` and `FOLKSAY_API_KEY` | That service |
+| Ollama | Ollama running on this computer | Nobody |
+| `demo` | Nothing. Canned answers for trying the page | Nobody |
+
+Claude Code is never started unless you chose it. API keys are read from environment variables only and are never written to disk or logs. Nothing that trades cost for quality (which model, how much it thinks, how many people) is decided for you: each has a stated default you can change. Details, including what running on your own Claude plan means, are in [docs/models.md](https://github.com/rxbyh/folksay/blob/main/docs/models.md).
+
+folksay is an independent project. It is not affiliated with, sponsored by or endorsed by Anthropic, OpenAI, Ollama, the World Bank or OpenStreetMap. Their names are used only to say what folksay works with.
+
+## What a review contains
+
+1. **Your idea, as we understood it.** One sentence, to catch misunderstandings.
+2. **What can stop it.** The three most serious problems, ranked, each marked as resting on a figure or on an assumption.
+3. **Concrete improvements.**
+4. **Where opinions differ.** Disagreement is shown, not averaged.
+5. **Three tests for this week.** Who to ask, what to ask, and which answer should change the plan.
+6. **What people said.** One card per kind of person: who they are and the share of adults they stand for.
+7. **Who would want it most and least.** Hypotheses to test.
+8. **What the specialists saw.** Short. Turn it off with `--no-experts`.
+9. **What this review does not know.**
+
+How the prompts are built to avoid flattery is in [docs/how-it-works.md](https://github.com/rxbyh/folksay/blob/main/docs/how-it-works.md).
+
+## Limits you should know
+
+- **Not validated yet.** This is a first version. There is no published evidence yet that a folksay review beats asking a model directly. Tests for that (planted flaws, shuffled markets, blind comparison) are planned and results will be published here, whatever they show. Feedback from people who try it on a real idea is the most useful thing you can send: open an issue.
+- **National averages.** Figures describe a whole country and hide differences inside it.
+- **Rough weights.** Shares multiply age, place and income as if they were independent. They are not.
+- **Income is a proxy.** "Income per person per month" is national income per person scaled by each tier's share of income. It is not a household survey.
+- **Not advice.** Points about permits, tax or money are prompts to check with a professional.
+- **Written by an AI model.** Everything the people and the specialists "say" is generated text. It can be wrong, and it can repeat stereotypes about a group. Treat each card as a guess to test, never as what real people of that group think.
+- **No warranty.** The software is provided as is, under the MIT licence. You decide what to do with a review and you are responsible for that decision.
+
+## Privacy
+
+folksay has no server of its own, no account, no analytics and no telemetry. This is everything that leaves your computer:
+
+| What | Goes to | When |
+| --- | --- | --- |
+| Your idea, your area and your competitors, as text | The AI you chose (nobody, with a local model) | Every review |
+| A country code | The World Bank API | Every review, unless cached |
+| The place name you typed | OpenStreetMap's Nominatim search | Only if you turn the map on |
+| A point and a radius | A public Overpass server | Only if you turn area counts on |
+| Map image requests from your browser | OpenStreetMap's tile servers | Only if you turn the map on, in the page |
+
+Each of those services sees your IP address, as any website does, and handles it under its own privacy policy. What the AI provider does with your text depends on your plan and settings with that provider.
+
+folksay keeps two folders on your computer:
+
+- **A cache**, so repeated reviews are free: the answers (kept until you delete them), country figures and place lookups. `~/.cache/folksay` on macOS and Linux, `C:\Users\<you>\.cache\folksay` on Windows, or wherever `FOLKSAY_CACHE_DIR` points. Delete the folder to erase it, or use `--no-cache`. On macOS and Linux folksay creates it readable only by your user; on Windows it relies on your user folder's own protection.
+- **Your settings**: which AI, the model name and the service address, never a key. `~/.config/folksay/config.json`, or `%APPDATA%\folksay\config.json` on Windows.
+
+The page remembers only your language choice, in the browser.
+
+Do not put personal data in a review: no names of private people, no home addresses, no customer lists. folksay does not need them.
+
+## Data sources and licences
+
+- Code: [MIT](https://github.com/rxbyh/folksay/blob/main/LICENSE).
+- Country figures: **The World Bank: World Development Indicators**, [data.worldbank.org](https://data.worldbank.org), CC BY 4.0. Fetched from the official API at run time and cached on your machine; not redistributed in this repository. The income per person shown for each kind of person is folksay's own calculation from those figures, not a World Bank figure.
+- Place lookup, map and area counts: **© OpenStreetMap contributors**, ODbL, [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+- Map display: [Leaflet](https://leafletjs.com), BSD 2-Clause, bundled in `folksay/web/vendor`.
+
+Details, indicator list and usage rules: [DATA_SOURCES.md](https://github.com/rxbyh/folksay/blob/main/DATA_SOURCES.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/rxbyh/folksay/blob/main/CONTRIBUTING.md): how to run the tests, add a language or fix a translation. Spanish, Chinese, Hindi and Arabic were translated with an AI model and have not yet been checked by native speakers. The most useful thing you can send is a review that got your country or your kind of business wrong. Security problems: see [SECURITY.md](https://github.com/rxbyh/folksay/blob/main/SECURITY.md).
+
+## Support
+
+folksay is free and will stay free. If it helped you and you want to support its development, you can leave a tip at [ko-fi.com/robyh](https://ko-fi.com/robyh). It is entirely optional. A tip is a gift: it buys no support, features, priority or warranty, and folksay remains an independent project provided as is.

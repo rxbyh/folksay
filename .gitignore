@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+folksay-report*.html
+folksay-report*.md
+folksay-compare*.json
+.env
+.env.*
+*.pem
+*.key
+venv/

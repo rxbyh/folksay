@@ -225,3 +225,26 @@ def test_exchange_rate_knows_the_euro_and_the_dollar():
     assert len(seen) == 1
     assert worldbank.exchange_rate({"iso3": "MEX", "name": "Mexico"}, fetch)["code"] == "MXN"
     assert all(len(code) == 3 and code.isupper() for code in worldbank.CURRENCY.values())
+
+
+def test_figures_come_in_one_request_and_gaps_are_asked_one_by_one():
+    asked = []
+
+    def count(url, timeout=20.0):
+        asked.append(url)
+        return fake_worldbank(url, missing={"IT.NET.USER.ZS"})
+
+    sheet = worldbank.market_sheet(TESTLAND, count)
+    assert len(asked) == 2 and ";" in asked[0] and asked[1].count("IT.NET.USER.ZS") == 1
+    assert sheet["missing"] == ["internet_users_pct"] and "incomplete" not in sheet
+    assert sheet["figures"]["population"] == {"value": 50_000_000.0, "year": "2024"}
+
+
+def test_figures_still_arrive_when_the_single_request_is_refused():
+    def old_way_only(url, timeout=20.0):
+        if ";" in url:
+            return [{"message": [{"id": "120", "value": "Invalid value"}]}]
+        return fake_worldbank(url)
+
+    sheet = worldbank.market_sheet(TESTLAND, old_way_only)
+    assert not sheet["missing"] and "incomplete" not in sheet

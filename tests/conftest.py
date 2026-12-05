@@ -38,6 +38,10 @@ def fake_worldbank(url, timeout=20.0, missing=()):
     if "/indicator/" not in url:
         return [{"page": 1}, COUNTRIES]
     code = re.search(r"/indicator/([^?]+)", url).group(1)
+    if ";" in code:  # several at once: one row for each figure that exists
+        rows = [{"indicator": {"id": c}, "date": FIGURES[c][1], "value": FIGURES[c][0]}
+                for c in code.split(";") if c in FIGURES and c not in missing]
+        return [{"page": 1}, rows or None]
     if code in missing or code not in FIGURES:
         return [{"page": 1}, None]
     value, year = FIGURES[code]

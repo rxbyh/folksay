@@ -37,3 +37,42 @@ The two reviews did not use the same panel. In the first, the income figures fai
 - National figures were used for a single city.
 - No comparison was made with simply asking the same model "what could stop this idea?".
 - The changes made after this test were shaped by two cases with known outcomes. They have not been tested on new cases.
+
+## A larger test, written down before it is run
+
+The pilot above cannot say whether a folksay review is any better than asking the model one plain question. This test is built to answer that, and its rules are fixed here before any result exists.
+
+**The cases.** Twenty real businesses in Nigeria, India and the United States, in `tools/lookback_cases.json`, not named. Ten closed after June 2026, which is after the knowledge of the model first tested (Claude Sonnet 5.5) ends, each with a reason given in public by the company or reported in the press. Ten are still running, and each is the nearest match we found to one of the closed ones: same country, similar kind of business. Each is described in one sentence as it looked at launch, with no hint of how it went. The file was committed before any review was run, and the script refuses results made with a different version of it.
+
+**The two contestants.** A full folksay review, and one direct question to the same model: "name the three problems most likely to stop this business". Three runs of each for every business, never cached. A review whose country figures came back incomplete is thrown away and done again.
+
+**The judge.** A model that is shown the three problems, the idea, and two statements in random order: the real reason for the closure, and a reason borrowed from an unrelated closed business. It is not told who wrote the list, how the business ended, or which statement is which. For a business that is still running, the "real" statement is the reason its closed twin gave.
+
+**What is counted.**
+
+- How often the list names the real reason of a closed business.
+- How often it names the borrowed reason. This is the rate anyone gets by listing the usual worries.
+- How often it names the closed twin's reason for the business that is still running. If this is as high as the first number, the review is not telling the two apart.
+- For folksay only, the share of the panel saying yes, for closed and for running businesses.
+
+**What would count as what**, decided now:
+
+- *folksay adds something over a direct question* if most of its runs name the real reason in at least three more of the ten closed businesses than the direct question does, and its borrowed-reason rate is not higher.
+- *Either one can see a closure coming* only if it names the real reason clearly more often for closed businesses than it names that same reason for their running twins, by at least three businesses of ten.
+- Anything smaller is "no difference found". With ten pairs this test can show a large effect or nothing; it cannot show a small one.
+
+**Known weaknesses, before the run.**
+
+- The running businesses were already known successes before June 2026, so the model may recognise them. The script asks the model, before anything else, whether it recognises each description, and prints the results again without the ones it says it knows.
+- The cases were chosen and described by someone who knew the outcomes, from closures that made the news. One of the ten closed over a dispute with a lender, which no review of the idea could be expected to see; it is kept in so the list is not tidied towards a good score.
+- The reasons a company gives for closing are its own account.
+- The judge is a model, by default the same one. Its verdicts are saved next to the lists it judged so a person can check them.
+- Three countries, mostly apps and delivery. Latest World Bank figures, not those of the launch year.
+
+**To run it** (from a clone, on your own plan; about 60 reviews, roughly a million tokens, and it can be split over several sittings):
+
+```
+python tools/lookback.py --run claude:sonnet --max-reviews 20
+```
+
+Run the same line again to continue. Results will be published here whatever they show.

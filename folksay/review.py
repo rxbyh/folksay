@@ -404,7 +404,7 @@ def review(
         notes.append(f"Competitors the owner already knows about: {competitors}")
     elif not rival_price and not similar:
         # the look-back test: closures caused by bigger rivals were the ones a review never named
-        warnings.append(_("Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them."))
+        warnings.append(_("Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Do this first: search for your kind of business in the map app you use, count how many are within a ten-minute walk, and note what the three nearest charge. Then give that price as what rivals charge (--rival-price, or the options on the page)."))
     context = ""
     if notes:
         body = prompts.strip_tags("\n".join(notes))

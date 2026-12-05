@@ -222,7 +222,7 @@
   "The whole country": "البلد كله",
   "City people only": "سكان المدن فقط",
   "Countryside people only": "سكان الأرياف فقط",
-  "Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them.": "لم يُنظر في المنافسة: لم تذكر أي منافسين، وfolksay لا يخمّن شيئًا عن أعمال حقيقية. أخبره بما يستخدمه زبائنك اليوم (--competitors أو خيارات الصفحة)، أو اسأل خمسة منهم.",
+  "Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Do this first: search for your kind of business in the map app you use, count how many are within a ten-minute walk, and note what the three nearest charge. Then give that price as what rivals charge (--rival-price, or the options on the page).": "لم يُنظر في المنافسة: لم تذكر منافسين، وfolksay لا يخمّن بشأن أنشطة تجارية حقيقية. افعل هذا أولًا: ابحث عن نوع نشاطك في تطبيق الخرائط الذي تستخدمه، وعُدّ كم منها على بُعد عشر دقائق مشيًا، ودوّن ما يتقاضاه أقرب ثلاثة. ثم أدخل ذلك السعر على أنه ما يتقاضاه المنافسون (--rival-price، أو خيارات الصفحة).",
   "Who could afford it": "من يستطيع تحمّل تكلفته",
   "Worked out by folksay from World Bank figures, with no AI involved. National averages in US dollars: rough, and the same every time you run it.": "حسبه folksay من أرقام البنك الدولي، دون استخدام الذكاء الاصطناعي. متوسطات وطنية بالدولار الأمريكي: تقريبية، وهي نفسها في كل مرة تشغّله.",
   "One customer would pay about US${cost} a month (US${price}, {times} a month).": "سيدفع الزبون الواحد نحو {cost} دولارًا أمريكيًا في الشهر ({price} دولار، {times} مرة في الشهر).",

@@ -13,3 +13,4 @@ folksay-compare*.json
 *.pem
 *.key
 venv/
+lookback-*.json

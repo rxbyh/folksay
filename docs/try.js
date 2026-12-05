@@ -122,19 +122,24 @@
     return out;
   }
   function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
-  function units(num, word) {
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  // numbers the way the reader's language writes them, always with Western digits
+  function nf(v, digits) {
+    try { return new Intl.NumberFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { maximumFractionDigits: digits == null ? 2 : digits }).format(v); }
+    catch (e) { return String(Math.round(v * 100) / 100); }
+  }
+  function units(v, word) {
     for (const [unit, name] of (has(I18N, lang) && I18N[lang].big) || []) {
-      const n = Number(num) * (word === "billion" ? 1e9 : 1e6) / unit;
-      if (n >= 1) return (n < 10 ? String(Math.round(n * 100) / 100) : String(Math.round(n))) + " " + name;
+      const n = v * (word === "billion" ? 1e9 : 1e6) / unit;
+      if (n >= 1) return nf(n, n < 10 ? 2 : 0) + " " + name;
     }
-    return num + " " + T(word);
+    return nf(v, 1) + " " + T(word);
   }
   function headCount(n) {
-    if (n >= 1e9) return units((n / 1e9).toFixed(1), "billion");
-    if (n >= 1e6) return units((n / 1e6).toFixed(1), "million");
-    return (n >= 1e4 ? Math.round(n / 1000) * 1000 : Math.round(n)).toLocaleString("en-US");
+    if (n >= 1e9) return units(n / 1e9, "billion");
+    if (n >= 1e6) return units(n / 1e6, "million");
+    return nf(n >= 1e4 ? Math.round(n / 1000) * 1000 : Math.round(n), 0);
   }
-  const money = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function shortName(p) {
     const w = has(I18N, lang) && I18N[lang].people;
@@ -143,119 +148,182 @@
     return fill(fill(fill(w.short, "age", w.age[age] || w.age.adult), "place", w.place[place] || ""), "income", w.income[tier] || "").replace(/\s+/g, " ").trim();
   }
   const BAND = {
-    light: "Under 5% of their monthly income: about {n} adults",
-    heavy: "Between 5% and 15% of their monthly income: about {n} adults",
-    out: "Over 15% of their monthly income: about {n} adults",
+    light: ["Easy to pay", "Under 5% of their monthly income: about {n} adults"],
+    heavy: ["A stretch", "Between 5% and 15% of their monthly income: about {n} adults"],
+    out: ["Out of reach", "Over 15% of their monthly income: about {n} adults"],
   };
 
   async function get(path) {
-    const res = await fetch(API + path, { credentials: "omit", referrerPolicy: "no-referrer" });
-    if (!res.ok) throw new Error("http " + res.status);
-    const data = await res.json();
-    if (!Array.isArray(data) || data.length < 2) throw new Error("unexpected reply");
-    return data[1];
+    const stop = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = stop ? setTimeout(() => stop.abort(), 15000) : null;
+    try {
+      const res = await fetch(API + path, { credentials: "omit", referrerPolicy: "no-referrer", signal: stop ? stop.signal : undefined });
+      if (!res.ok) throw new Error("http " + res.status);
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length < 2) throw new Error("unexpected reply");
+      return data[1];
+    } finally { if (timer) clearTimeout(timer); }
   }
   async function latest(code, iso3) {
-    const rows = await get("/country/" + iso3 + "/indicator/" + code + "?format=json&mrnev=1");
+    const path = "/country/" + iso3 + "/indicator/" + code + "?format=json&mrnev=1";
+    let rows;
+    try { rows = await get(path); } catch (e) { rows = await get(path); }  // one more try: a single slow answer should not lose the table
     const row = rows && rows[0];
     return row && row.value != null ? { value: Number(row.value), year: String(row.date || "") } : null;
   }
-  const sheets = {};
-  async function figures(iso3) {
-    if (sheets[iso3]) return sheets[iso3];
-    const fig = {};
-    await Promise.all(Object.entries(INDICATORS).map(async ([code, name]) => { const v = await latest(code, iso3); if (v) fig[name] = v; }));
-    sheets[iso3] = fig;
-    return fig;
+  const sheets = {}, rates = {};
+  function figures(iso3) {
+    if (!sheets[iso3]) {
+      sheets[iso3] = (async () => {
+        const fig = {};
+        await Promise.all(Object.entries(INDICATORS).map(async ([code, name]) => { const v = await latest(code, iso3); if (v) fig[name] = v; }));
+        return fig;
+      })();
+      sheets[iso3].catch(() => { delete sheets[iso3]; });
+    }
+    return sheets[iso3];
   }
-  async function rate(iso3) {
-    if (CURRENCY[iso3] === "USD") return { per_usd: 1, year: "" };
-    // euro countries use the euro-area rate: a country's own series can still be in the money it had before
-    const found = await latest(RATE, CURRENCY[iso3] === "EUR" ? "EMU" : iso3);
-    if (!found || !(found.value > 0)) return null;
-    if (/^\d+$/.test(found.year) && Number(found.year) < new Date().getFullYear() - RATE_MAX_AGE) return null;
-    return { per_usd: found.value, year: found.year };
+  function rate(iso3) {
+    if (!rates[iso3]) {
+      rates[iso3] = (async () => {
+        if (CURRENCY[iso3] === "USD") return { per_usd: 1, year: "" };
+        // euro countries use the euro-area rate: a country's own series can still be in the money it had before
+        const found = await latest(RATE, CURRENCY[iso3] === "EUR" ? "EMU" : iso3);
+        if (!found || !(found.value > 0)) return null;
+        if (/^\d+$/.test(found.year) && Number(found.year) < new Date().getFullYear() - RATE_MAX_AGE) return null;
+        return { per_usd: found.value, year: found.year };
+      })();
+      rates[iso3].catch(() => { delete rates[iso3]; });
+    }
+    return rates[iso3];
   }
 
-  const num = (id) => { const v = parseFloat($(id).value.trim().replace(",", ".")); return v > 0 && isFinite(v) ? v : null; };
-  let turn = 0;
-  function note(text, cls) { const out = $("out"); out.replaceChildren(el("p", cls || "note", text)); }
+  // "4,50", "4.50" and "1,234.50" are numbers; "abc", "0" and "-5" are not. Digits of other scripts count.
+  function readNumber(id) {
+    const box = $(id);
+    let raw = box.value.trim().replace(/\s/g, "");
+    raw = raw.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0).replace(/[०-९]/g, (d) => d.charCodeAt(0) - 0x966);
+    box.removeAttribute("aria-invalid");
+    if (!raw) return { value: null, ok: true };
+    let v = NaN;
+    if (/^\d+([.,]\d{1,2})?$/.test(raw)) v = parseFloat(raw.replace(",", "."));
+    else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)) v = parseFloat(raw.replace(/,/g, ""));
+    else if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw)) v = parseFloat(raw.replace(/\./g, "").replace(",", "."));
+    else if (/^\d+[.,]\d+$/.test(raw)) v = parseFloat(raw.replace(",", "."));
+    if (!(v > 0) || !isFinite(v) || v > 1e9) { box.setAttribute("aria-invalid", "true"); return { value: null, ok: false }; }
+    return { value: v, ok: true };
+  }
+
+  let turn = 0, shown = false;
+  function status(text, cls) { const out = $("out"); clear(out); const p = out.appendChild(el("p", cls || "note", text)); if (cls === "error") p.setAttribute("role", "alert"); }
+  function tenths(parts) {  // three shares as whole numbers out of 10 that add up to 10
+    const total = parts.reduce((s, x) => s + x, 0) || 1;
+    const exact = parts.map((x) => 10 * x / total), out = exact.map(Math.floor);
+    let left = 10 - out.reduce((s, x) => s + x, 0);
+    exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i] += 1; left -= 1; } });
+    return out;
+  }
 
   async function show() {
     const mine = ++turn;
-    const iso3 = $("country").value, name = $("country").selectedOptions[0] ? $("country").selectedOptions[0].textContent : "";
+    const sel = $("country"), iso3 = sel.value, name = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
     if (!iso3) return;
-    note(T("Looking up public figures"));
+    const p = readNumber("price"), r = readNumber("rival"), t = readNumber("times");
+    if (!p.ok || !r.ok || !t.ok) { status(T("Type a number, like 120 or 4.50."), "error"); $(!p.ok ? "price" : !t.ok ? "times" : "rival").focus(); return; }
+    let price = p.value, other = r.value;
+    const times = Math.min(t.value || 1, 100), local = $("currency").value === "local";
+    status(T("Looking up public figures"));
+    $("out").setAttribute("aria-busy", "true");
     let fig, fx = null;
-    let price = num("price"), other = num("rival");
-    const times = Math.min(num("times") || 1, 100), local = $("currency").value === "local";
     try {
       fig = await figures(iso3);
-      if (local && (price || other)) fx = await rate(iso3);
+      if (local) fx = await rate(iso3);
     } catch (e) {
-      if (mine === turn) note(T("The World Bank did not answer. Try again in a moment."), "error");
+      if (mine === turn) { $("out").removeAttribute("aria-busy"); status(T("The World Bank did not answer. Try again in a moment."), "error"); }
       return;
     }
     if (mine !== turn) return;
     const out = $("out");
-    out.replaceChildren();
-    const typed = price;
-    if (local && (price || other)) {
-      if (fx) { price = price ? price / fx.per_usd : null; other = other ? other / fx.per_usd : null; }
-      else {
-        out.appendChild(el("p", "error", T("The World Bank has no exchange rate for {country} right now, so the price in local money could not be used. Give it in US dollars.", { country: name })));
-        price = other = null;
-      }
+    out.removeAttribute("aria-busy");
+    clear(out);
+    shown = true;
+    if (local && !fx) {
+      if (price || other) out.appendChild(el("p", "error", T("The World Bank has no exchange rate for {country} right now, so the price in local money could not be used. Give it in US dollars.", { country: name })));
+      price = other = null;
     }
+    const per = local && fx ? fx.per_usd : 1, code = local && fx ? (CURRENCY[iso3] || T("in local money")) : "";
+    // amounts are shown in the money the person typed; the sums are done in US dollars
+    const cash = (usd) => { const v = usd * per; return code ? nf(v, v >= 100 ? 0 : 2) + " " + code : "US$" + nf(v, v >= 100 ? 0 : 2); };
+    if (price) price /= per;
+    if (other) other /= per;
     const people = buildPanel(fig, $("where").value);
     reach(people, fig, price ? price * times : null);
     const sum = summary(people, price, times);
     if (!sum) { out.appendChild(el("p", "error", T("The World Bank has too few figures for this country to count its adults."))); return; }
     const box = out.appendChild(el("div", "reach"));
-    box.appendChild(el("h2", null, T("Who could afford it")));
-    let lead = T("Worked out by folksay from World Bank figures, with no AI involved. National averages in US dollars: rough, and the same every time you run it.");
-    if (local && fx && typed) {
-      lead += " " + T("{amount} {code} each time is about US${usd}, at the World Bank's average official rate for {year}. A yearly average, not today's rate.",
-        { amount: money(typed), code: CURRENCY[iso3] || T("in local money"), usd: money(price), year: fx.year });
-    }
-    lead += " " + (sum.monthly_cost_usd
-      ? T("One customer would pay about US${cost} a month (US${price}, {times} a month).", { cost: money(sum.monthly_cost_usd), price: money(sum.price_usd), times: money(times) })
-      : T("Give a price to see what share of each group's income it would take."));
-    box.appendChild(el("p", "note", lead));
-    if (!people.some((p) => p.monthly_income_usd && !p.key.endsWith("-typical"))) {
-      box.appendChild(el("p", "note", T("The World Bank has no income split for {country}, so everyone on the panel has the same average income.", { country: name })));
-    }
+    const title = box.appendChild(el("h2", null, T("Who could afford it")));
+    title.tabIndex = -1;
+    if (price && !sum.bands) box.appendChild(el("p", "error", T("The World Bank has no income figure for {country}, so the price could not be compared with what people earn.", { country: name })));
     if (sum.bands) {
+      const [a, b, c] = tenths(sum.bands.map((x) => x.adults));
+      box.appendChild(el("p", "lead", T("Out of every 10 adults in {country}, about {a} could pay this easily, for {b} it would be a stretch, and for {c} it is out of reach.", { country: name, a, b, c })));
+      const bar = box.appendChild(el("div", "bar"));
+      bar.setAttribute("aria-hidden", "true");
+      sum.bands.forEach((x) => { if (x.adults) { const seg = bar.appendChild(el("i", x.band)); seg.style.flexGrow = String(x.adults); } });
       const ul = box.appendChild(el("ul", "bands"));
-      sum.bands.forEach((b) => ul.appendChild(el("li", b.band, T(BAND[b.band], { n: headCount(b.adults) }))));
+      sum.bands.forEach((x) => {
+        const li = ul.appendChild(el("li", x.band));
+        li.appendChild(el("strong", null, T(BAND[x.band][0])));
+        li.appendChild(el("span", null, T(BAND[x.band][1], { n: headCount(x.adults) })));
+      });
+      box.appendChild(el("p", "note", T("One customer would spend about {cost} a month.", { cost: cash(price * times) }) + " " +
+        T("The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces.")));
+    } else if (!price) {
+      box.appendChild(el("p", "note", T("Give a price to see what share of each group's income it would take.")));
     }
-    const rows = box.appendChild(el("ul", "rows"));
-    people.filter((p) => p.adults).forEach((p) => {
-      const vars = { who: cap(shortName(p)), n: headCount(p.adults), income: p.monthly_income_usd ? p.monthly_income_usd.toLocaleString("en-US") : "", pct: p.cost_pct };
-      rows.appendChild(el("li", p.band || "", p.cost_pct != null ? T("{who}: about {n} adults, about US${income} a month each. This would take {pct}% of it", vars)
-        : p.monthly_income_usd ? T("{who}: about {n} adults, about US${income} a month each", vars) : T("{who}: about {n} adults", vars)));
+    const fold = box.appendChild(el("details", "fold"));
+    fold.open = !sum.bands;
+    fold.appendChild(el("summary", null, T("See each kind of person")));
+    const rows = fold.appendChild(el("ul", "rows"));
+    people.filter((x) => x.adults).forEach((x) => {
+      const vars = { who: cap(shortName(x)), n: headCount(x.adults), income: x.monthly_income_usd ? cash(x.monthly_income_usd) : "", pct: x.cost_pct != null ? nf(x.cost_pct, 1) : "" };
+      const li = rows.appendChild(el("li", x.band || "", x.cost_pct != null ? T("{who}: about {n} adults, earning about {income} a month each. Your price would take {pct}% of that", vars)
+        : x.monthly_income_usd ? T("{who}: about {n} adults, earning about {income} a month each", vars) : T("{who}: about {n} adults", vars)));
+      if (x.band) li.appendChild(el("span", "tag " + x.band, T(BAND[x.band][0])));  // the band in words, not only as a colour
     });
-    if (sum.bands) box.appendChild(el("p", "note", T("The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces.")));
-    const r = rival(people, price, other, times);
-    if (r) {
-      const d = r.difference_pct;
-      const text = d == null ? "Rivals charge about US${rival} each time."
-        : Math.abs(d) < 5 ? "Rivals charge about US${rival} each time, about the same as you."
-        : d > 0 ? "Rivals charge about US${rival} each time: your price is {pct}% higher." : "Rivals charge about US${rival} each time: your price is {pct}% lower.";
+    if (!people.some((x) => x.monthly_income_usd && !x.key.endsWith("-typical")) && people.some((x) => x.monthly_income_usd)) {
+      fold.appendChild(el("p", "note", T("The World Bank has no income split for {country}, so everyone on the panel has the same average income.", { country: name })));
+    }
+    const rv = rival(people, price, other, times);
+    if (rv) {
+      const d = rv.difference_pct;
+      const text = d == null ? "Others charge about {rival}." : Math.abs(d) < 5 ? "Others charge about {rival}, about the same as you."
+        : d > 0 ? "Others charge about {rival}: your price is {pct}% higher." : "Others charge about {rival}: your price is {pct}% lower.";
       const rb = out.appendChild(el("div", "reach"));
       rb.appendChild(el("h2", null, T("What it is up against")));
       const ul = rb.appendChild(el("ul"));
-      ul.appendChild(el("li", null, T(text, { rival: money(r.price_usd), pct: d == null ? "" : Math.abs(d) })));
-      if (r.bands) {
-        const [a, b, c] = r.bands.map((x) => headCount(x.adults));
-        ul.appendChild(el("li", null, T("At their price, about {a} adults would spend under 5% of their income on it, {b} between 5% and 15%, and {c} more than 15%.", { a, b, c })));
+      ul.appendChild(el("li", null, T(text, { rival: cash(rv.price_usd), pct: d == null ? "" : nf(Math.abs(d), 0) })));
+      if (rv.bands) {
+        const same = sum.bands && rv.bands.every((x, i) => x.adults === sum.bands[i].adults);
+        const [a, b, c] = rv.bands.map((x) => headCount(x.adults));
+        ul.appendChild(el("li", null, same ? T("At their price the same groups could pay, so the difference in price shuts nobody out.")
+          : T("At their price: easy to pay for about {a} adults, a stretch for {b}, out of reach for {c}.", { a, b, c })));
       }
     }
+    const notes = out.appendChild(el("ul", "note small caveats"));
+    [T("These are country averages. Your neighbourhood may be richer or poorer."), T("Income is per person. A household with several earners can pay more.")]
+      .concat(local && fx && fx.year ? [T("Amounts in {code} use the World Bank's official exchange rate for {year}, a yearly average. It is not today's rate.", { code, year: fx.year })] : [])
+      .forEach((x) => notes.appendChild(el("li", null, x)));
     const years = Object.values(fig).map((v) => v.year).filter(Boolean).sort();
-    out.appendChild(el("p", "note small", T("Sources") + ": The World Bank: World Development Indicators (data.worldbank.org), CC BY 4.0. " +
+    out.appendChild(el("p", "note small", T("Worked out from World Bank figures, with no AI.") + " " + T("Sources") + ": The World Bank: World Development Indicators (data.worldbank.org), CC BY 4.0. " +
       T("Figures from {from} to {to}. Shares of adults assume age, place and income are independent. They are rough.", { from: years[0] || "", to: years[years.length - 1] || "" })));
+    title.focus({ preventScroll: true });
   }
 
+  function moneyLabel() {
+    const code = CURRENCY[$("country").value], opt = $("currency").options[0];
+    opt.textContent = T(opt.dataset.en) + (code ? " (" + code + ")" : "");
+  }
   function applyLang() {
     document.documentElement.lang = lang;
     document.documentElement.dir = has(I18N, lang) ? I18N[lang].dir : "ltr";
@@ -263,27 +331,56 @@
       if (!n.dataset.en) n.dataset.en = n.textContent;
       n.textContent = T(n.dataset.en);
     });
+    document.title = "folksay: " + T("Who could afford your price?");
+    $("langs").setAttribute("aria-label", T("Language"));
+    moneyLabel();
   }
 
-  async function start() {
+  async function countries() {
+    const sel = $("country");
+    if (!shown) status(T("Looking up public figures"));
+    try {
+      // the World Bank lists country names in a few languages; any trouble and the English list is used
+      const local = { es: "/es", ar: "/ar", zh: "/zh" }[lang] || "";
+      let rows = null;
+      if (local) { try { rows = await get(local + "/country?format=json&per_page=400"); } catch (e) { rows = null; } }
+      if (!rows || rows.length < 100) rows = await get("/country?format=json&per_page=400");
+      const list = rows.filter((r) => r.id && r.name && (r.region || {}).id !== "NA" && (r.region || {}).value !== "Aggregates").sort((a, b) => a.name.localeCompare(b.name, lang));
+      const before = sel.value;
+      clear(sel);
+      list.forEach((r) => { const o = el("option", null, r.name); o.value = r.id; sel.appendChild(o); });
+      // start on the country in the address, else the one the browser's language names (es-CL: Chile)
+      const want = (new URLSearchParams(location.search).get("country") || "").toUpperCase();
+      const region = ((navigator.language || "").split("-")[1] || "").toUpperCase();
+      const first = list.find((r) => r.id === before) || list.find((r) => r.id === want) || list.find((r) => region && r.iso2Code === region);
+      if (first) sel.value = first.id;
+      moneyLabel();
+      $("go").disabled = false;
+      if (!shown) clear($("out"));
+    } catch (e) {
+      const out = $("out");
+      status(T("The World Bank did not answer. Try again in a moment."), "error");
+      const again = out.appendChild(el("button", "again", T("Try again")));
+      again.type = "button";
+      again.addEventListener("click", countries);
+    }
+  }
+
+  function start() {
     const pick = $("langs");
     [["en", "English"]].concat(Object.entries(I18N).map(([code, t]) => [code, t.name])).forEach(([code, name]) => {
       const o = el("option", null, name); o.value = code; o.selected = code === lang; pick.appendChild(o);
     });
-    pick.addEventListener("change", () => { lang = pick.value; try { localStorage.setItem("folksay.lang", lang); } catch (e) { /* private mode */ } applyLang(); if ($("out").children.length) show(); });
+    pick.addEventListener("change", () => {
+      lang = pick.value;
+      try { localStorage.setItem("folksay.lang", lang); } catch (e) { /* private mode */ }
+      applyLang();
+      countries().then(() => { if (shown) show(); });
+    });
+    $("country").addEventListener("change", moneyLabel);
     applyLang();
     $("form").addEventListener("submit", (e) => { e.preventDefault(); show(); });
-    try {
-      const rows = await get("/country?format=json&per_page=400");
-      const list = rows.filter((r) => (r.region || {}).value !== "Aggregates").sort((a, b) => a.name.localeCompare(b.name));
-      const sel = $("country");
-      list.forEach((r) => { const o = el("option", null, r.name); o.value = r.id; sel.appendChild(o); });
-      const want = new URLSearchParams(location.search).get("country");
-      if (want && list.some((r) => r.id === want.toUpperCase())) sel.value = want.toUpperCase();
-      $("go").disabled = false;
-    } catch (e) {
-      note(T("The World Bank did not answer. Try again in a moment."), "error");
-    }
+    countries();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : globalThis);

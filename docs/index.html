@@ -17,20 +17,23 @@
 </header>
 <main>
   <h1 data-i18n>Who could afford your price?</h1>
-  <p class="muted" data-i18n>Pick a country and a price. The table is worked out in your browser from World Bank figures. No AI, no account, nothing to install.</p>
-  <form id="form" autocomplete="off">
-    <label><span data-i18n>Country</span><select id="country" required></select></label>
+  <p class="muted" data-i18n>Type your price and see how many people in your country could pay it. Free, with World Bank figures. No AI, no account, nothing to install.</p>
+  <noscript><p class="error">This page needs JavaScript to do the sums. Esta página necesita JavaScript para hacer los cálculos.</p></noscript>
+  <form id="form" autocomplete="off" novalidate>
     <div class="pair">
-      <label><span data-i18n>What one customer pays each time</span><input id="price" inputmode="decimal" placeholder="6"></label>
-      <label><span data-i18n>Times a month</span><input id="times" inputmode="decimal" placeholder="1"></label>
-    </div>
-    <div class="pair">
-      <label><span data-i18n>What rivals charge each time</span><input id="rival" inputmode="decimal"></label>
+      <label><span data-i18n>Country</span><select id="country"></select></label>
       <label><span data-i18n>Prices are in</span>
-        <select id="currency"><option value="usd" data-i18n>US dollars</option><option value="local" data-i18n>The money of the country</option></select></label>
+        <select id="currency"><option value="local" data-i18n>The money of the country</option><option value="usd" data-i18n>US dollars</option></select></label>
     </div>
-    <label><span data-i18n>Who is on the panel</span>
-      <select id="where"><option value="all" data-i18n>The whole country</option><option value="city" data-i18n>City people only</option><option value="countryside" data-i18n>Countryside people only</option></select></label>
+    <div class="pair">
+      <label><span data-i18n>Your price (what you charge for one sale)</span><input id="price" inputmode="decimal"></label>
+      <label><span data-i18n>How many times a month does the same customer buy?</span><input id="times" inputmode="decimal" value="1"></label>
+    </div>
+    <div class="pair">
+      <label><span data-i18n>What others charge for the same (optional)</span><input id="rival" inputmode="decimal"></label>
+      <label><span data-i18n>Who do you sell to?</span>
+        <select id="where"><option value="all" data-i18n>The whole country</option><option value="city" data-i18n>City people only</option><option value="countryside" data-i18n>Countryside people only</option></select></label>
+    </div>
     <button id="go" type="submit" disabled data-i18n>Show who could afford it</button>
   </form>
   <section id="out" aria-live="polite"></section>

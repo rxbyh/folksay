@@ -25,7 +25,14 @@ def _common(p: argparse.ArgumentParser) -> None:
                         "for an idea that can only reach one of them")
     p.add_argument("--crowd", type=int, nargs="?", const=100, default=0, metavar="N", help="experimental: ask N individual people (default 100), ten per model call, and count their answers")
     p.add_argument("--max-tokens", type=int, default=None, metavar="N", help="with --crowd: stop the crowd before using more than N tokens (default 120000)")
-    p.add_argument("--no-experts", action="store_true", help="skip the specialists (2 model calls instead of 3)")
+    p.add_argument("--price", type=float, metavar="USD", help="what one customer would pay each time, in US dollars. folksay then works out, "
+                   "with no AI involved, what share of each kind of person's income that is and how many adults they are")
+    p.add_argument("--times", type=float, default=1, metavar="N", help="with --price: how many times a month one customer would pay (default 1)")
+    p.add_argument("--depth", choices=list(llm.DEPTHS), default=None,
+                   help="how much the AI writes: full = people, specialists and summary (3 model calls); lean = no specialists (2 calls); "
+                        "quick = short answers, three problems and three tests (1 call, the cheapest). "
+                        "Default: the one chosen in `folksay setup`, else full")
+    p.add_argument("--no-experts", action="store_true", help="same as --depth lean")
     p.add_argument("--backend", choices=["auto", "claude", "openai", "ollama", "demo"], default=None,
                    help="which AI to use for this run (default: the one chosen in `folksay setup`). demo gives canned answers")
     p.add_argument("--model", help="model name for the chosen backend")
@@ -37,9 +44,10 @@ def _common(p: argparse.ArgumentParser) -> None:
 
 
 def _kwargs(a) -> dict:
+    depth = llm.pick_depth(a.depth or ("lean" if a.no_experts else None))
     return dict(
         mode=a.mode, countries=a.country, zone=a.zone, competitors=a.competitors, use_osm=a.osm, use_map=a.map,
-        experts=not a.no_experts, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,
+        experts=depth == "full", quick=depth == "quick", price=a.price, times=a.times, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,
         lang=a.lang, panel_size=a.people, where=a.where, crowd=a.crowd, token_budget=a.max_tokens,
     )
 

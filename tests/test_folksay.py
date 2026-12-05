@@ -855,3 +855,79 @@ def test_lookback_cases_file_is_balanced_and_gives_nothing_away():
     for a, b in pairs.values():
         assert {a["outcome"], b["outcome"]} == {"closed", "running"}
         assert a["country"] == b["country"] and a["where"] == b["where"]
+
+
+def test_review_says_when_competition_was_not_looked_at(backend):
+    without = rv.review("Lunches in Testland", backend=backend, use_cache=False)
+    assert any("Competition was not looked at" in w for w in without["warnings"])
+    told = rv.review("Lunches in Testland", competitors="two salad bars", backend=backend, use_cache=False)
+    assert not any("Competition was not looked at" in w for w in told["warnings"])
+    spanish = rv.review("Lunches in Testland", backend=backend, use_cache=False, lang="es")
+    assert any("No se miró la competencia" in w for w in spanish["warnings"])
+
+
+# --- who could afford it: arithmetic with no model, and the choice of how much the model writes ---
+
+def test_reach_is_worked_out_in_code_before_any_model_call(backend):
+    events = []
+    result = rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6, times=8,
+                       on_event=lambda kind, data: events.append((kind, data, len(backend.seen))))
+    kind, data, calls_so_far = next(e for e in events if e[0] == "market")
+    assert calls_so_far == 0 and data["reach"]["monthly_cost_usd"] == 48
+    # Testland: 50 million people, 25% under 15 -> 37.5 million adults, shared out by weight
+    assert sum(p["adults"] for p in result["people"]) == pytest.approx(37_500_000, rel=0.01)
+    low = next(p for p in result["people"] if p["key"] == "urban-working-low")
+    assert low["monthly_income_usd"] == 375 and low["cost_pct"] == 12.8 and low["band"] == "heavy"
+    bands = {b["band"]: b for b in result["reach"]["bands"]}
+    assert bands["light"]["types"] == 3 and bands["out"]["adults"] == 0
+    assert sum(b["adults"] for b in bands.values()) == result["reach"]["adults"]
+    # the model is handed the computed share and told it is arithmetic
+    people_prompt = next(p for tag, _, p in backend.seen if tag == "people")
+    assert "| 12.8%" in people_prompt and "arithmetic, not an estimate" in people_prompt
+    assert "do not give everyone the same stance" not in people_prompt
+
+
+def test_reach_without_a_price_and_for_one_half_of_the_country(backend):
+    plain = rv.review("Lunches in Testland", backend=backend, use_cache=False)
+    assert plain["reach"]["bands"] is None and all(p["cost_pct"] is None for p in plain["people"])
+    assert "Give a price" in report.to_markdown(plain)
+    city = rv.review("Lunches in Testland", backend=backend, use_cache=False, where="city", price=6)
+    assert sum(p["adults"] for p in city["people"]) == pytest.approx(30_000_000, rel=0.01)  # 80% live in cities
+    for bad in ("abc", -3, 0, float("nan"), 10**9):
+        assert rv.review("Lunches in Testland", backend=backend, price=bad)["reach"]["bands"] is None
+
+
+def test_report_leads_with_reach_and_tests_and_gives_boxes_to_tick(backend):
+    result = rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6, times=8)
+    md, html = report.to_markdown(result), report.to_html(result)
+    for text, a, b, c in ((md, "## Who could afford it", "## Three tests for this week", "## What can stop it"),
+                          (html, "Who could afford it</h2>", "Three tests for this week</h2>", "What can stop it</h2>")):
+        assert 0 < text.index(a) < text.index(b) < text.index(c)
+    assert "about 7.3 million adults" in md and "US$48 a month" in md and "☐" in md
+    assert html.count("class='tally'") == 3 and "not a forecast" in html
+    es = report.to_markdown(rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6, lang="es"))
+    assert "## Quién podría pagarlo" in es and "Adultos: cerca de" in es
+
+
+def test_quick_review_is_one_call_with_people_problems_and_tests(backend):
+    result = rv.review("Lunches in Testland", backend=backend, use_cache=False, quick=True, price=6)
+    assert [tag for tag, _, _ in backend.seen] == ["quick"] and result["usage"]["calls"] == 1
+    assert result["depth"] == "quick" and not result["experts"] and result["advocate"] is None
+    assert len(result["people"]) == 11 and len(result["report"]["blockers"]) == 3 and len(result["report"]["tests"]) == 3
+    assert result["report"]["most_interested"] and result["reach"]["bands"]
+    assert "Who could afford it" in report.to_html(result)
+    assert rv.review("Lunches in Testland", backend=backend, use_cache=False, experts=False)["depth"] == "lean"
+    assert rv.review("Lunches in Testland", backend=backend, use_cache=False)["depth"] == "full"
+
+
+def test_depth_comes_from_the_flag_then_the_saved_choice(capsys, monkeypatch):
+    seen = []
+    real = rv.review
+    monkeypatch.setattr(rv, "review", lambda *a, **k: seen.append((k["experts"], k["quick"], k["price"], k["times"])) or real(*a, **k))
+    assert cli.main(["Lunches in Testland", "--backend", "demo", "--price", "6", "--times", "8"]) == 0
+    assert cli.main(["Lunches in Testland", "--backend", "demo", "--no-experts"]) == 0
+    llm.save_config("demo", depth="quick")
+    assert cli.main(["Lunches in Testland"]) == 0
+    assert cli.main(["Lunches in Testland", "--depth", "full"]) == 0
+    assert seen == [(True, False, 6.0, 8.0), (False, False, None, 1), (False, True, None, 1), (True, False, None, 1)]
+    assert "Who could afford it" in capsys.readouterr().out

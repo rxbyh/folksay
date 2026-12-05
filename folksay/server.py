@@ -71,7 +71,7 @@ def make_handler(port: int, backend_name, model):
                 try:
                     b = llm.pick_backend(backend_name, model)
                     info = {"backend": b.name, "model": b.model, "error": None,
-                            "effort": getattr(b, "effort", ""), "can_set_effort": b.name == "claude"}
+                            "effort": getattr(b, "effort", ""), "can_set_effort": b.name == "claude", "depth": llm.pick_depth()}
                 except llm.LLMError as exc:
                     info = {"backend": None, "model": None, "error": str(exc)}
                 info["tiles"] = zone.endpoint("tile")
@@ -137,7 +137,18 @@ def make_handler(port: int, backend_name, model):
                 v = data.get(key)
                 return v.strip() if isinstance(v, str) and v.strip() else None
 
+            def num(key):
+                v = data.get(key)
+                if isinstance(v, str):
+                    try:
+                        v = float(v.replace(",", "."))
+                    except ValueError:
+                        return None
+                return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
             lang = i18n.pick(s("lang"))
+            # an older page sent "experts": false to skip the specialists
+            depth = llm.pick_depth(s("depth") or ("lean" if data.get("experts") is False else None))
             try:
                 mode = s("mode") or "idea"
                 result = rv.review(
@@ -148,7 +159,10 @@ def make_handler(port: int, backend_name, model):
                     competitors=s("competitors"),
                     use_osm=bool(data.get("osm")),
                     use_map=bool(data.get("map")),
-                    experts=data.get("experts") is not False,
+                    experts=depth == "full",
+                    quick=depth == "quick",
+                    price=num("price"),
+                    times=num("times") or 1,
                     backend=llm.pick_backend(backend_name, model, s("effort")),
                     on_event=emit,
                     # an English page does not force English answers: like the command line, the

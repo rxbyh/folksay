@@ -133,6 +133,19 @@ def _big(m, lang: str) -> str:
     return f"{m.group(1)} {tr(lang, m.group(2))}"
 
 
+def number(n: float, lang: str) -> str:
+    """A head-count in words: '12.3 million', in the language's own units where it has them."""
+    if n >= 1e9:
+        text = f"{n / 1e9:.1f} billion"
+    elif n >= 1e6:
+        text = f"{n / 1e6:.1f} million"
+    else:
+        return f"{round(n, -3 if n >= 10_000 else 0):,.0f}"
+    if lang not in TABLES:
+        return text
+    return re.sub(r"([\d.]+) (million|billion)\b", lambda m: _big(m, lang), text)
+
+
 def web_tables() -> dict:
     """What the page needs, without the parts only the report uses."""
     return {code: {"name": t.get("name", code), "dir": direction(code), "strings": t["strings"], "people": t.get("people"), "big": t.get("big") or []}

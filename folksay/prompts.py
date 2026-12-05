@@ -88,7 +88,7 @@ def people_prompt(text: str, mode: Dict[str, str], market: str, context: str) ->
 
 TASK. Answer once for every people type listed above, as that kind of person, without looking at the other answers. {mode['people_task']}
 Speak in the first person, the way you would to a friend: short, concrete, no business words. Differences between people must come from their figures (income, place, age, access to an account or the internet) and from their situation, never from national character.
-Spread is expected: do not give everyone the same stance. Use "no_need" freely for people the plan does not fit.
+A stance must follow from that person's figures, not from a wish for variety: people with similar figures answer alike. Use "no_need" freely for people the plan does not fit.
 
 Return:
 {{"out_of_scope": false,
@@ -100,6 +100,31 @@ Return:
    "detail": "<{mode['detail_task']}>",
    "basis": "<data | assumption>",
    "evidence": "<the figure from the sheet this rests on, or empty>"}}]}}"""
+
+
+def quick_prompt(text: str, mode: Dict[str, str], market: str, context: str) -> str:
+    """The whole review in one call: short answers from the people, then the problems and the tests."""
+    return f"""{_plan_block(text, mode, context)}
+
+{market}
+
+TASK, in two steps, in one reply.
+Step 1. Answer once for every people type listed above, as that kind of person. {mode['people_task']}
+Speak in the first person, the way you would to a friend: short, concrete, no business words. A stance must follow from that person's figures (income, place, age, access to an account or the internet), never from national character or a wish for variety. Use "no_need" freely for people the plan does not fit.
+Step 2. {mode['synthesis_task']}
+Weigh each people type by its share of adults. Also consider what one unit costs to deliver, what people do today instead, and which permits may apply. Do not give a score, a percentage chance of success or a go/no-go verdict. The three tests must be things the owner can do this week with real people, each with the answer that should change the decision.
+
+Return:
+{{"out_of_scope": false,
+ "understood": "<the plan in one neutral sentence, third person>",
+ "people": [{{"id": "P1",
+   "stance": "<one of: {' | '.join(STANCES)}>",
+   "quote": "<what this person says, first person, at most 20 words>",
+   "detail": "<{mode['detail_task']}>"}}],
+ "blockers": [{{"title": "<at most 8 words>", "why": "<at most 40 words>", "basis": "<data | assumption>", "evidence": "<figure and its year, or empty>", "kind": "<structure | demand | not_stated>"}}],
+ "tests": [{{"who": "<who to ask and where to find them, at most 20 words>", "ask": "<what to ask or show, at most 30 words>", "changes_decision_if": "<the answer that should change the plan, at most 20 words>"}}]}}
+kind: "structure" is a problem in how the business is built. "demand" is about who would pay and how many they are. "not_stated" is when the only ground is that the plan does not say something: word that one as a question to answer first, and rank it last.
+Exactly 3 blockers, ranked, and exactly 3 tests."""
 
 
 def crowd_prompt(text: str, mode: Dict[str, str], market_facts: str, context: str, people_block: str) -> str:

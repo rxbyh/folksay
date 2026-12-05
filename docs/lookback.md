@@ -1,6 +1,10 @@
-# Looking back: two real businesses
+# Looking back at real businesses
 
-folksay does not predict whether a business will work. This page records what happened the one time we checked its reviews against two businesses whose outcome is public. Two cases are an anecdote, not a validation.
+folksay does not predict whether a business will work. This page records what happened when its reviews were checked against businesses whose outcome is public: first a pilot with two, then a larger test with twenty, whose result is at the end.
+
+## The pilot: two businesses
+
+Two cases are an anecdote, not a validation.
 
 ## How it was done
 
@@ -76,3 +80,34 @@ python tools/lookback.py --run claude:sonnet --max-reviews 20
 ```
 
 Run the same line again to continue. Results will be published here whatever they show.
+
+## Result of the larger test (December 2026)
+
+Run once, with Claude Sonnet 5.5 as both the model under test and the judge, on the cases file with fingerprint `29a4ff3b…1198c`. 118 of the 120 planned runs were completed: the third run of one still-running business is missing in both columns, which cannot change any count of closed businesses below.
+
+| | folksay review | direct question |
+| --- | ---: | ---: |
+| Closed: lists that name the real reason | 10 of 30 | 14 of 30 |
+| Closed: businesses where most runs name it | 3 of 10 | 4 of 10 |
+| Still running: lists that name the closed twin's reason | 11 of 29 | 12 of 29 |
+| Still running: businesses where most runs name it | 4 of 10 | 5 of 10 |
+| All: lists that name the borrowed reason | 7 of 59 | 10 of 59 |
+| Businesses where all runs agree | 16 of 20 | 16 of 20 |
+| Tokens used | about 908,000 | about 68,000 |
+
+Share of the folksay panel saying yes: 29% for the businesses that closed, 37% for those still running.
+
+**Against what was written down beforehand:**
+
+- *Does folksay add something over a direct question?* **No difference found.** It needed to name the real reason in three more closed businesses than the direct question. It named it in one fewer (3 against 4), at about thirteen times the tokens. It did name the borrowed reason slightly less often, which is within chance.
+- *Can either see a closure coming?* **No.** Both named the closed business's reason at least as often for the twin that is still running (4 and 5 of 10) as for the business that closed (3 and 4 of 10). Whatever they name, they name it for the kind of business, not for the one that failed.
+- The share of the panel saying yes was a little lower for closed businesses, but the same business moved by as much as 28 points between two runs (for example 44%, 16%, 41%), so the 8-point gap means nothing.
+
+**What else the run showed.**
+
+- The model said it recognised six of the twenty descriptions, five correctly, and all five were businesses still running. Leaving those six out, the two columns are level: 3 of 9 closed businesses each.
+- The direct question often named real companies and rivals, including in cases it had said it did not recognise. Part of its score is memory of the market. Three of the ten closures were put down to larger rivals; folksay is told not to make claims about named real businesses and has no data on competitors, and it missed all three, while the direct question got two.
+- Neither named the reason in the two cases where it lay outside the idea: a dispute with a lender, and customers cutting back.
+- The judge's verdicts were read by a person against the lists from the first run and looked reasonable, on the strict side. The later runs were checked only through their counts.
+
+**What this means for folksay.** On this test a folksay review is not better than one plain question at naming what later closed a business, and it costs far more. Nothing here measures what folksay is built for: showing which kinds of people would or would not buy, what they would pay, and what to ask real people first. That has still not been tested. The test also covers one model, one judge, twenty businesses from three countries, and descriptions written by someone who knew the outcomes.

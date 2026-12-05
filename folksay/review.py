@@ -235,8 +235,18 @@ def review(
     crowd: int = 0,
     token_budget: Optional[int] = None,
     cancelled: Optional[Callable[[], bool]] = None,
+    price: Optional[float] = None,
+    times: float = 1,
+    quick: bool = False,
 ) -> dict:
-    """lang: interface language ("en", "es"). None keeps English labels and lets the
+    """price, times: what one customer would pay each time, in US dollars, and how many times
+    a month. With them, folksay works out in code, with no model, what the plan would cost each
+    kind of person as a share of their income, and how many adults that is.
+
+    quick: the whole review in one model call: short answers, three problems, three tests. No
+    specialists, improvements or disagreements. Not used with a crowd.
+
+    lang: interface language ("en", "es"). None keeps English labels and lets the
     model answer in the language the idea is written in.
 
     use_map / use_osm: nothing is sent to OpenStreetMap unless one of them is set.
@@ -263,6 +273,15 @@ def review(
         raise NeedInfo("text", _("That is long. Can you say it in under {n} characters?").format(n=MAX_TEXT))
     mode_card = prompts.load_mode(mode)
     warnings: List[str] = []
+    try:
+        price = float(price) if price not in (None, "") else None
+        times = float(times) if times not in (None, "") else 1.0
+    except (TypeError, ValueError):
+        price, times = None, 1.0
+    if price is not None and not 0 < price <= 1_000_000:  # also turns away NaN
+        price = None
+    if not 0 < times <= 100:
+        times = 1.0
 
     geo = None
     zone = _clip(zone, 200)
@@ -293,6 +312,7 @@ def review(
             warnings.append(_("The World Bank has no income split for {country}, so everyone on the panel has the same average income.").format(country=sheet["name"]))
         if zone or where != "all":
             warnings.append(_("The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.").format(country=sheet["name"]))
+        panel.reach(group, sheet, price * times if price else None)
         sheets.append(sheet)
         people.extend(group)
     for i, p in enumerate(people, 1):
@@ -306,7 +326,8 @@ def review(
         {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
          "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets
     ]
-    emit("market", {"markets": markets_public, "people": people})
+    reach = panel.reach_summary(people, price, times)
+    emit("market", {"markets": markets_public, "people": people, "reach": reach})
 
     counts = None
     if use_osm and geo:
@@ -324,6 +345,9 @@ def review(
     competitors = _clip(competitors, 600)
     if competitors:
         notes.append(f"Competitors the owner already knows about: {competitors}")
+    else:
+        # the look-back test: closures caused by bigger rivals were the ones a review never named
+        warnings.append(_("Competition was not looked at: you named no competitors, and folksay does not guess at real businesses. Tell it what your customers use today (--competitors, or the options on the page), or ask five of them."))
     context = ""
     if notes:
         body = prompts.strip_tags("\n".join(notes))
@@ -332,7 +356,8 @@ def review(
         context += "\n" + zone_mod.counts_text(geo, counts)
 
     backend = backend or llm.pick_backend()
-    emit("thinking", {"backend": backend.name, "model": backend.model, "people": len(people)})
+    emit("thinking", {"backend": backend.name, "model": backend.model, "people": len(people),
+                      "depth": "quick" if quick and not crowd else ("full" if experts else "lean")})
     calls: List[dict] = []
     critics = prompts.load_critics()
     p_prompt = prompts.people_prompt(text, mode_card, market, context)
@@ -342,6 +367,9 @@ def review(
     p_prompt += say_in
     e_prompt += say_in
 
+    quick = bool(quick) and not crowd
+    if quick:
+        experts = False
     crowd_info = None
     if crowd:
         facts = "\n".join(f"MARKET: {sh['name']}. Source: {sh['source']}.\n" + "\n".join(f"- {x}" for x in panel.sheet_lines(sh)) for sh in sheets)
@@ -367,7 +395,11 @@ def review(
             raise Cancelled()
         # The two panels never see each other, so they can run side by side.
         with ThreadPoolExecutor(max_workers=2) as pool:
-            f_people = pool.submit(_ask, backend, prompts.SYSTEM, p_prompt, "people", use_cache, calls)
+            if quick:
+                q_prompt = prompts.quick_prompt(text, mode_card, market, context) + say_in
+                f_people = pool.submit(_ask, backend, prompts.SYSTEM, q_prompt, "quick", use_cache, calls)
+            else:
+                f_people = pool.submit(_ask, backend, prompts.SYSTEM, p_prompt, "people", use_cache, calls)
             f_experts = pool.submit(_ask, backend, prompts.SYSTEM, e_prompt, "experts", use_cache, calls) if experts else None
             raw_people = f_people.result()
             raw_experts = f_experts.result() if f_experts else {}
@@ -417,9 +449,14 @@ def review(
     spec = {"experts": [{"id": e["id"], "objections": [
                 {"point": o["point"], **({"evidence": o["evidence"]} if o["basis"] == "data" else {})} for o in e["objections"]]}
             for e in expert_list], "advocate": advocate or {}}
-    s_prompt = prompts.synthesis_prompt(text, mode_card, market, context, {"people": said}, spec)
-    s_prompt += say_in
-    raw = _ask(backend, prompts.SYSTEM, s_prompt, "synthesis", use_cache, calls)
+    if quick:
+        # one call already wrote the problems and the tests; who leans which way is counted here
+        yes = [v["id"] for v in voices if v["stance"] in ("would_buy", "would_recommend")]
+        raw = {**raw_people, "most_interested": yes[:3], "least_interested": [v["id"] for v in voices if v["stance"] == "no_need"][:3]}
+    else:
+        s_prompt = prompts.synthesis_prompt(text, mode_card, market, context, {"people": said}, spec)
+        s_prompt += say_in
+        raw = _ask(backend, prompts.SYSTEM, s_prompt, "synthesis", use_cache, calls)
 
     def strings(key, n=6):
         return [_clip(x, 400) for x in _list(raw.get(key))[:n] if isinstance(x, (str, int, float))]
@@ -468,6 +505,8 @@ def review(
         "competitors": competitors,
         "counts": counts,
         "people": voices,
+        "reach": reach,
+        "depth": "quick" if quick else ("full" if experts else "lean"),
         "crowd": crowd_info,
         "experts": expert_list,
         "advocate": advocate,

@@ -99,7 +99,12 @@ details.fold summary,#more summary{cursor:pointer;color:var(--soft);font-size:.8
 #advanced{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
 .yr{font-weight:400;color:var(--soft);font-size:.78rem}
 
-#effortrow select,#where{font:inherit;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+#effortrow select,#where,#depth{font:inherit;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 @media (max-width:600px){header{padding:10px 14px;gap:10px;align-items:center}#backend{display:none}}
 [hidden]{display:none!important}
 .findout{display:inline-block;margin:.1em 0 .3em;font-size:.78rem;font-weight:600;color:var(--soft);border:1px dashed var(--line);border-radius:99px;padding:1px 10px}
+
+.pair{display:flex;gap:10px}.pair label{flex:1}.pair label:last-child{flex:0 0 32%}
+.reach .bands{list-style:none;padding:0;margin:.6em 0;display:grid;gap:6px}
+.reach .bands li{padding:8px 12px;border-radius:10px;border:1px solid var(--line);border-inline-start:5px solid var(--accent);font-weight:600}
+.reach .bands li.heavy{border-inline-start-color:#ffa06b}.reach .bands li.out{border-inline-start-color:var(--soft)}

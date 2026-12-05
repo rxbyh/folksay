@@ -16,6 +16,7 @@ Modes are plain text files in [`folksay/modes`](https://github.com/rxbyh/folksay
 
 - `--country NAME`: the country to build the panel from. Repeat it for up to three; the panel is shared between them.
 - `--people N`: how many kinds of people at most, from 4 to 20. The default is 12. Above 12, income is split in fifths instead of three tiers. Twenty is the ceiling because that is the finest split the public figures support: more "people" would be copies with the same figures. The number of model calls stays the same; the answers get longer. On the page the choice is 12 or 20.
+- `--where city` or `--where countryside`: asks only that half of the country, for an idea that can only reach one of them (a delivery service in one city, for example). The default is `all`, the whole country. With `all`, if everyone from the countryside answers that it does not reach them, the review says so and suggests `--where city`. The shares are then shares of city (or countryside) adults, and the freed places go to a finer income split. The figures stay national: this is not a panel of one particular city. No extra model calls. On the page it is "Who is on the panel".
 - `--no-experts`: skips the specialists (two model calls instead of three). Command line only.
 - `--crowd [N]` and `--max-tokens N`: experimental, see [crowd.md](crowd.md).
 

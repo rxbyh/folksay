@@ -231,6 +231,7 @@ def review(
     on_event: Optional[Event] = None,
     lang: Optional[str] = None,
     panel_size: int = panel.MAX_TYPES,
+    where: str = "all",
     crowd: int = 0,
     token_budget: Optional[int] = None,
     cancelled: Optional[Callable[[], bool]] = None,
@@ -243,6 +244,9 @@ def review(
 
     panel_size: how many kinds of people at most (default 12, ceiling 20). The number
     of model calls does not change; a bigger panel makes the answers longer.
+
+    where: "all" (default), "city" or "countryside". Who is on the panel, for an idea that
+    can only reach one half of the country. No extra model calls.
 
     crowd: experimental. Instead of one answer per kind of person, ask this many single
     people (10 to 200), ten per model call, and count their answers. token_budget stops
@@ -282,7 +286,13 @@ def review(
     sheets, people, market_blocks = [], [], []
     for c in found:
         sheet = worldbank.market_sheet(c)
-        group = panel.build_panel(sheet, per_country)
+        group = panel.build_panel(sheet, per_country, where)
+        if sheet.get("incomplete"):
+            warnings.append(_("Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.").format(country=sheet["name"]))
+        elif any(p["key"].endswith("-typical") for p in group):
+            warnings.append(_("The World Bank has no income split for {country}, so everyone on the panel has the same average income.").format(country=sheet["name"]))
+        if zone or where != "all":
+            warnings.append(_("The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.").format(country=sheet["name"]))
         sheets.append(sheet)
         people.extend(group)
     for i, p in enumerate(people, 1):
@@ -293,7 +303,8 @@ def review(
         market_blocks.append(panel.panel_text(sheet, [p for p in people if p["country"] == sheet["name"]]))
     market = "\n\n".join(market_blocks)
     markets_public = [
-        {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s)} for s in sheets
+        {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
+         "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets
     ]
     emit("market", {"markets": markets_public, "people": people})
 
@@ -361,6 +372,11 @@ def review(
             raw_people = f_people.result()
             raw_experts = f_experts.result() if f_experts else {}
         voices = _clean_people(raw_people, people)
+        # the countryside cannot be reached: say so once, and say how to leave it out
+        far = [v for v in voices if v["key"].startswith("rural-")]
+        near = [v for v in voices if v["key"].startswith("urban-")]
+        if where == "all" and far and near and all(v["stance"] == "no_need" for v in far) and any(v["stance"] != "no_need" for v in near):
+            warnings.append(_("People in the countryside ({pct}% of the panel) all said it does not reach them. To ask only city people, choose \"City people only\" (--where city) and run it again.").format(pct=round(100 * sum(v["weight"] for v in far))))
         understood = _clip(raw_people.get("understood"), 400)
 
     for raw in (raw_people, raw_experts):
@@ -411,9 +427,12 @@ def review(
     def dicts(key, fields, n=3):
         return [{f: _clip(d.get(f), 400) for f in fields} for d in _list(raw.get(key))[:n] if isinstance(d, dict)]
 
-    blockers = dicts("blockers", ("title", "why", "basis", "evidence"))
+    blockers = dicts("blockers", ("title", "why", "basis", "evidence", "kind"))
     for b in blockers:
         b["basis"] = "data" if b["basis"] == "data" else "assumption"
+        b["kind"] = b["kind"] if b["kind"] in prompts.BLOCKER_KINDS else ""
+    # what the sentence simply did not say is a question to answer, and goes after the real problems
+    blockers.sort(key=lambda b: b["kind"] == "not_stated")
     improvements = []
     for d in _list(raw.get("improvements"))[:6]:
         if isinstance(d, dict):
@@ -443,6 +462,7 @@ def review(
         "mode": {"id": mode_card["id"], "title": mode_card["title"], "detail_label": mode_card["detail_label"]},
         "understood": understood,
         "markets": markets_public,
+        "where": where if where in panel.WHERE else "all",
         "zone": geo,
         "zone_text": zone,
         "competitors": competitors,

@@ -109,7 +109,9 @@ def find_country(text: str, fetch: Optional[Fetcher] = None) -> Optional[dict]:
 
 def _latest(code: str, iso3: str, fetch: Fetcher) -> Optional[dict]:
     data = fetch(f"{API}/country/{iso3}/indicator/{code}?format=json&mrnev=1")
-    if not isinstance(data, list) or len(data) < 2 or not data[1]:
+    if not isinstance(data, list) or len(data) < 2:
+        raise DataError("the World Bank API sent an unexpected reply")  # an error page, not "no figure"
+    if not data[1]:
         return None
     row = data[1][0]
     if row.get("value") is None:
@@ -130,19 +132,29 @@ def market_sheet(country: dict, fetch: Optional[Fetcher] = None) -> dict:
         return cached
     figures: Dict[str, dict] = {}
     errors: List[str] = []
+    failed: List[tuple] = []
 
     def one(item):
         code, name = item
         try:
-            return name, _latest(code, iso3, fetch)
+            return item, _latest(code, iso3, fetch), None
         except DataError as exc:
-            errors.append(str(exc))
-            return name, None
+            return item, None, str(exc)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for name, value in pool.map(one, INDICATORS.items()):
-            if value:
-                figures[name] = value
+        for item, value, error in pool.map(one, INDICATORS.items()):
+            if error:
+                failed.append(item)
+            elif value:
+                figures[item[1]] = value
+    # A figure that failed to arrive is asked for once more, one at a time. Without the
+    # income figures the panel loses its income split, and the review would read very differently.
+    for item in failed:
+        _, value, error = one(item)
+        if error:
+            errors.append(error)
+        elif value:
+            figures[item[1]] = value
     if not figures:
         raise DataError(errors[0] if errors else f"no World Bank figures found for {country['name']}")
     sheet = {
@@ -151,7 +163,10 @@ def market_sheet(country: dict, fetch: Optional[Fetcher] = None) -> dict:
         "name": country["name"],
         "source": ATTRIBUTION,
         "figures": figures,
+        "missing": sorted(set(INDICATORS.values()) - set(figures)),
     }
+    if errors:
+        sheet["incomplete"] = True  # the review says so; nothing is cached
     if not errors:  # only cache complete fetches
         cache.put("worldbank", f"sheet-{iso3}", sheet)
     return sheet

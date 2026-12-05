@@ -208,6 +208,19 @@
   "The specialists could not be asked, so this review has only the people.": "No se pudo consultar a los especialistas, así que esta revisión solo tiene a las personas.",
   ": ": ": ",
   ", ": ", ",
-  ". ": ". "
+  ". ": ". ",
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "Algunas cifras del Banco Mundial para {country} no llegaron, así que el panel es menos detallado de lo normal. Repite la revisión para obtener el panel completo.",
+  "The World Bank has no income split for {country}, so everyone on the panel has the same average income.": "El Banco Mundial no tiene el reparto de ingresos de {country}, así que todo el panel tiene el mismo ingreso promedio.",
+  "The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.": "Las cifras son de todo {country}, no de una ciudad o zona. Una ciudad grande suele ser más rica y estar más conectada que el promedio del país.",
+  "People in the countryside ({pct}% of the panel) all said it does not reach them. To ask only city people, choose \"City people only\" (--where city) and run it again.": "La gente del campo ({pct}% del panel) dijo toda que no le llega. Para preguntar solo a gente de ciudad, elige \"Solo gente de ciudad\" (--where city) y repite la revisión.",
+  "about {pct}% of city adults in {country}": "cerca del {pct}% de los adultos de ciudad de {country}",
+  "about {pct}% of countryside adults in {country}": "cerca del {pct}% de los adultos del campo de {country}",
+  "Stands for about {pct} of city adults in {country}": "Representa cerca del {pct} de los adultos de ciudad de {country}",
+  "Stands for about {pct} of countryside adults in {country}": "Representa cerca del {pct} de los adultos del campo de {country}",
+  "Not in your sentence: find out first": "No está en tu frase: averígualo primero",
+  "Who is on the panel": "Quiénes forman el panel",
+  "The whole country": "Todo el país",
+  "City people only": "Solo gente de ciudad",
+  "Countryside people only": "Solo gente del campo"
  }
 }

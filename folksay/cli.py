@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, i18n, llm, prompts, report, review as rv, setup, worldbank, zone
+from . import __version__, i18n, llm, panel, prompts, report, review as rv, setup, worldbank, zone
 
 COMMANDS = ("compare", "web", "setup")
 
@@ -20,6 +20,9 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--map", action="store_true", help="look the area up on OpenStreetMap (sends the place name to its public server)")
     p.add_argument("--osm", action="store_true", help="experimental: also count nearby businesses with OpenStreetMap")
     p.add_argument("--people", type=int, default=12, metavar="N", help="how many kinds of people at most: 4 to 20 (default 12). Above 12, income is split in fifths")
+    p.add_argument("--where", choices=list(panel.WHERE), default="all",
+                   help="who is on the panel (default all: the whole country). city or countryside asks only that half, "
+                        "for an idea that can only reach one of them")
     p.add_argument("--crowd", type=int, nargs="?", const=100, default=0, metavar="N", help="experimental: ask N individual people (default 100), ten per model call, and count their answers")
     p.add_argument("--max-tokens", type=int, default=None, metavar="N", help="with --crowd: stop the crowd before using more than N tokens (default 120000)")
     p.add_argument("--no-experts", action="store_true", help="skip the specialists (2 model calls instead of 3)")
@@ -37,7 +40,7 @@ def _kwargs(a) -> dict:
     return dict(
         mode=a.mode, countries=a.country, zone=a.zone, competitors=a.competitors, use_osm=a.osm, use_map=a.map,
         experts=not a.no_experts, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,
-        lang=a.lang, panel_size=a.people, crowd=a.crowd, token_budget=a.max_tokens,
+        lang=a.lang, panel_size=a.people, where=a.where, crowd=a.crowd, token_budget=a.max_tokens,
     )
 
 

@@ -16,6 +16,12 @@ STANCE_LABEL = {
     "no_need": "Not for me",
 }
 DISCLAIMER = i18n.DISCLAIMER["en"]
+SHARE = {
+    None: "about {pct}% of adults in {country}",
+    "city": "about {pct}% of city adults in {country}",
+    "countryside": "about {pct}% of countryside adults in {country}",
+}
+FIND_OUT = "Not in your sentence: find out first"
 EMPTY = "The model did not name any. Send the idea again."
 WB_NOTE = "Income per person is folksay's own estimate from World Bank figures, not a World Bank figure."
 
@@ -94,7 +100,7 @@ class _Words:
         if p.get("asked"):
             split = ", ".join(f"{n} {self(STANCE_LABEL[st]).lower()}" for st, n in p["split"].items())
             return self("{k} of the {n} people asked", k=p["asked"], n=(self.r.get("crowd") or {}).get("answered", p["asked"])) + f" ({split})"
-        return self("about {pct}% of adults in {country}", pct=f"{p['weight'] * 100:.0f}", country=p["country"])
+        return self(SHARE.get(p.get("scope"), SHARE[None]), pct=f"{p['weight'] * 100:.0f}", country=p["country"])
 
     def basis(self, item: dict) -> str:
         if item.get("basis") == "data" and item.get("evidence"):
@@ -143,7 +149,8 @@ def to_markdown(result: dict) -> str:
     L += [f"## {_('Your idea, as we understood it')}", "", result["understood"] or f"_{_('(the model gave no summary)')}_", ""]
     L += [f"## {_('What can stop it')}", ""]
     for i, b in enumerate(r["blockers"], 1):
-        L.append(f"{i}. **{b['title']}.** {b['why']} _({_.basis(b)})_")
+        tag = f" _{_(FIND_OUT)}._" if b.get("kind") == "not_stated" else ""
+        L.append(f"{i}. **{b['title']}.**{tag} {b['why']} _({_.basis(b)})_")
     if not r["blockers"]:
         L.append(f"_{_(EMPTY)}_")
     if r["improvements"]:
@@ -242,7 +249,8 @@ def to_html(result: dict) -> str:
     H.append(f"<h2>{e(_('What can stop it'))}</h2>")
     if r["blockers"]:
         H.append("<ol>")
-        H += [f"<li><strong>{e(b['title'])}.</strong> {e(b['why'])} <span class='note'>({e(_.basis(b))})</span></li>" for b in r["blockers"]]
+        H += [f"<li><strong>{e(b['title'])}.</strong>" + (f" <span class='tag'>{e(_(FIND_OUT))}</span>" if b.get("kind") == "not_stated" else "")
+              + f" {e(b['why'])} <span class='note'>({e(_.basis(b))})</span></li>" for b in r["blockers"]]
         H.append("</ol>")
     else:
         H.append(f"<p class='note'>{e(_(EMPTY))}</p>")

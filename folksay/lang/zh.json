@@ -208,7 +208,20 @@
   "The specialists could not be asked, so this review has only the people.": "没能询问专家，所以这次评估只有普通人的回答。",
   ": ": "：",
   ", ": "，",
-  ". ": "。"
+  ". ": "。",
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "{country}的部分世界银行数据没有取到，所以这次的小组比平时粗略。请重新评估一次，以得到完整的小组。",
+  "The World Bank has no income split for {country}, so everyone on the panel has the same average income.": "世界银行没有{country}的收入分布数据，所以小组里每个人的收入都按平均收入计算。",
+  "The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.": "这些数字是{country}全国的，不是某个城市或地区的。大城市通常比全国平均更富裕、上网更方便。",
+  "People in the countryside ({pct}% of the panel) all said it does not reach them. To ask only city people, choose \"City people only\" (--where city) and run it again.": "农村的人（占小组的 {pct}%）都说这项服务到不了他们那里。如果只想问城市的人，请选择“只问城市的人”（--where city），再评估一次。",
+  "about {pct}% of city adults in {country}": "约占{country}城市成年人的 {pct}%",
+  "about {pct}% of countryside adults in {country}": "约占{country}农村成年人的 {pct}%",
+  "Stands for about {pct} of city adults in {country}": "约代表{country} {pct} 的城市成年人",
+  "Stands for about {pct} of countryside adults in {country}": "约代表{country} {pct} 的农村成年人",
+  "Not in your sentence: find out first": "你的描述里没有提到：先弄清楚",
+  "Who is on the panel": "小组由哪些人组成",
+  "The whole country": "全国",
+  "City people only": "只问城市的人",
+  "Countryside people only": "只问农村的人"
  },
  "big": [
   [

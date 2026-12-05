@@ -37,6 +37,8 @@
       <label class="check"><input id="usemap" type="checkbox"> <span data-i18n>Show my area on a map (uses OpenStreetMap)</span></label>
       <label class="check"><input id="osm" type="checkbox"> <span data-i18n>Also count nearby businesses (experimental)</span></label>
       <p class="note" data-i18n>Both are off unless you tick them. When on, the place name is sent to OpenStreetMap's public servers. Write a neighbourhood or city, not a home address or a person's name.</p>
+      <label><span data-i18n>Who is on the panel</span>
+        <select id="where"><option value="all" data-i18n>The whole country</option><option value="city" data-i18n>City people only</option><option value="countryside" data-i18n>Countryside people only</option></select></label>
       <label><span data-i18n>Competitors you already know</span><input id="competitors" dir="auto" data-i18n-ph placeholder="Two salad bars and the office canteen"></label>
       <p class="note" data-i18n>Describe them by what they are. There is no need to name a business or a person.</p>
       <details id="advanced">

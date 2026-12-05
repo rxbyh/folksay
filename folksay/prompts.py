@@ -70,6 +70,9 @@ def strip_tags(text: str) -> str:
         text = cleaned
 
 
+BLOCKER_KINDS = ("structure", "demand", "not_stated")
+
+
 def _plan_block(text: str, mode: Dict[str, str], context: str) -> str:
     safe = strip_tags(text)
     out = f"A company is considering {mode['subject']}. Its text, verbatim:\n<plan>\n{safe}\n</plan>"
@@ -156,14 +159,15 @@ WHAT THE SPECIALISTS SAID:
 {json.dumps({'experts': experts.get('experts', []), 'advocate': experts.get('advocate', {})}, ensure_ascii=False)}
 
 TASK. {mode['synthesis_task']}
-Merge duplicates. Weigh each people type by its share of adults. Do not average away disagreement: report it. Do not give a score, a percentage chance of success or a go/no-go verdict. The three tests must be things the owner can do this week with real people, each with the answer that should change the decision.
+Merge duplicates. Weigh each people type by its share of adults, counting only the types the plan can reach. A small share of a large population can still be many people: do not call a group too small without saying what it is a share of. Do not average away disagreement: report it. Do not give a score, a percentage chance of success or a go/no-go verdict. The three tests must be things the owner can do this week with real people, each with the answer that should change the decision.
 
 Return:
 {{"most_interested": ["<people ids>"],
  "least_interested": ["<people ids>"],
- "blockers": [{{"title": "<at most 8 words>", "why": "<at most 40 words>", "basis": "<data | assumption>", "evidence": "<figure and its year, or empty>"}}],
+ "blockers": [{{"title": "<at most 8 words>", "why": "<at most 40 words>", "basis": "<data | assumption>", "evidence": "<figure and its year, or empty>", "kind": "<structure | demand | not_stated>"}}],
  "improvements": [{{"for_blocker": 1, "change": "<one concrete change, at most 35 words>"}}],
  "disagreements": ["<where the panel split and who was on each side, at most 25 words>"],
  "tests": [{{"who": "<who to ask and where to find them, at most 20 words>", "ask": "<what to ask or show, at most 30 words>", "changes_decision_if": "<the answer that should change the plan, at most 20 words>"}}],
  "unknowns": ["<what this review could not know, at most 20 words>"]}}
+kind: "structure" is a problem in how the business is built (its costs, what it must own or run). "demand" is about who would pay and how many they are. "not_stated" is when the only ground is that the plan does not say something: word that one as a question to answer first, not as a reason it fails, and rank it last.
 Exactly 3 blockers, ranked, exactly 3 tests, one improvement per blocker, and at most 3 disagreements and 3 unknowns."""

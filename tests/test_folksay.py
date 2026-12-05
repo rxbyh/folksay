@@ -58,7 +58,7 @@ def test_panel_survives_missing_figures(monkeypatch):
     missing = {"SI.DST.FRST.20", "SP.URB.TOTL.IN.ZS", "FX.OWN.TOTL.40.ZS", "FX.OWN.TOTL.60.ZS"}
     monkeypatch.setattr(worldbank, "_http_json", lambda url, timeout=20.0: fake_worldbank(url, missing=missing))
     people = panel.build_panel(worldbank.market_sheet(TESTLAND))
-    assert len(people) == 2 and all("typical income" in p["label"] for p in people)
+    assert len(people) == 2 and all("average income" in p["label"] for p in people)
     assert abs(sum(p["weight"] for p in people) - 1) < 0.01
     assert "PEOPLE TYPES" in panel.panel_text(worldbank.market_sheet(TESTLAND), people)
 
@@ -317,7 +317,8 @@ def test_nothing_goes_to_openstreetmap_unless_asked(backend, monkeypatch):
 
     monkeypatch.setattr(zone, "_polite_request", lambda req, timeout: pytest.fail("contacted OpenStreetMap"))
     result = rv.review("Lunches in Testland", zone="Old Town", backend=backend)
-    assert result["zone"] is None and result["zone_text"] == "Old Town" and not result["warnings"]
+    assert result["zone"] is None and result["zone_text"] == "Old Town"
+    assert not any("OpenStreetMap" in w for w in result["warnings"])
 
 
 def test_daily_limit_on_public_map_servers(monkeypatch):
@@ -660,3 +661,89 @@ def test_existing_cache_folder_keeps_its_permissions(tmp_path):
     before = shared.stat().st_mode  # Windows reports its own value here, so compare, do not assume
     cache.private_dir(shared)
     assert shared.stat().st_mode == before
+
+
+def test_figures_that_fail_once_are_asked_again(monkeypatch):
+    seen = {}
+
+    def flaky(url, timeout=20.0):
+        if "SI.DST" in url and seen.setdefault(url, 0) == 0:
+            seen[url] = 1
+            raise worldbank.DataError("could not reach the World Bank API: timed out")
+        return fake_worldbank(url)
+
+    sheet = worldbank.market_sheet(TESTLAND, flaky)
+    assert seen and "incomplete" not in sheet
+    assert any(k.startswith("income_share") for k in sheet["figures"])
+
+
+def test_incomplete_figures_are_announced(monkeypatch, backend):
+    def broken(url, timeout=20.0):
+        if "SI.DST" in url:
+            raise worldbank.DataError("could not reach the World Bank API: timed out")
+        return fake_worldbank(url)
+
+    monkeypatch.setattr(worldbank, "_http_json", broken)
+    result = rv.review("Healthy lunches for offices, 6 dollars each", countries=["Testland"], backend=backend, use_cache=False)
+    assert any("did not arrive" in w for w in result["warnings"])
+
+
+def test_city_only_panel():
+    sheet = worldbank.market_sheet(TESTLAND)
+    people = panel.build_panel(sheet, 12, "city")
+    assert people and all(p["key"].startswith("urban-") and p["scope"] == "city" for p in people)
+    assert abs(sum(p["weight"] for p in people) - 1) < 0.01
+    assert any(p["key"].endswith("-q5") for p in people)  # the freed places go to a finer income split
+    assert "share of city adults" in panel.panel_text(sheet, people)
+    assert all("scope" not in p for p in panel.build_panel(sheet, 12))
+
+
+def test_where_reaches_the_report(backend):
+    result = rv.review("Healthy lunches for offices, 6 dollars each", countries=["Testland"], backend=backend, use_cache=False, where="city")
+    assert result["where"] == "city"
+    assert any("whole of Testland" in w for w in result["warnings"])
+    assert "of city adults in Testland" in report.to_html(result)
+
+
+def test_unreachable_countryside_is_pointed_out():
+    class CityOnly(ScriptedBackend):
+        def complete(self, system, prompt, tag=""):
+            text, usage = super().complete(system, prompt, tag)
+            if tag == "people":
+                data = json.loads(text)
+                ids = dict(line.split(" | ")[:2] for line in prompt.splitlines() if line.startswith("P") and " | " in line)
+                for p in data["people"]:
+                    p["stance"] = "no_need" if "countryside" in ids.get(p["id"], "") else "would_buy"
+                text = json.dumps(data)
+            return text, usage
+
+    result = rv.review("Healthy lunches for offices, 6 dollars each", countries=["Testland"], backend=CityOnly(), use_cache=False)
+    assert any("--where city" in w for w in result["warnings"])
+
+
+def test_blocker_that_only_asks_goes_last(backend):
+    class Tagged(ScriptedBackend):
+        def complete(self, system, prompt, tag=""):
+            text, usage = super().complete(system, prompt, tag)
+            if tag == "synthesis":
+                data = json.loads(text)
+                for b, kind in zip(data["blockers"], ("not_stated", "structure", "nonsense")):
+                    b["kind"] = kind
+                text = json.dumps(data)
+            return text, usage
+
+    result = rv.review("Healthy lunches for offices, 6 dollars each", countries=["Testland"], backend=Tagged(), use_cache=False)
+    kinds = [b["kind"] for b in result["report"]["blockers"]]
+    assert kinds == ["structure", "", "not_stated"]
+    assert "find out first" in report.to_markdown(result)
+
+
+def test_error_page_from_the_world_bank_is_not_cached_as_no_data(monkeypatch):
+    def page(url, timeout=20.0):
+        if "SI.DST" in url:
+            return [{"message": [{"id": "175", "value": "busy"}]}]
+        return fake_worldbank(url)
+
+    sheet = worldbank.market_sheet(TESTLAND, page)
+    assert sheet.get("incomplete") and "income_share_q1" in sheet["missing"]
+    assert "income_share_q1" in worldbank.market_sheet(TESTLAND)["figures"]  # asked again, not read from a bad cache

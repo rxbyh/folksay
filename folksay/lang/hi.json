@@ -209,7 +209,19 @@
   ": ": ": ",
   ", ": ", ",
   ". ": "। ",
-  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "{country} के कुछ विश्व बैंक आँकड़े नहीं मिले, इसलिए पैनल सामान्य से कम विस्तृत है। पूरा पैनल पाने के लिए समीक्षा दोबारा चलाएँ।"
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "{country} के कुछ विश्व बैंक आँकड़े नहीं मिले, इसलिए पैनल सामान्य से कम विस्तृत है। पूरा पैनल पाने के लिए समीक्षा दोबारा चलाएँ।",
+  "The World Bank has no income split for {country}, so everyone on the panel has the same average income.": "विश्व बैंक के पास {country} की आय के बँटवारे के आँकड़े नहीं हैं, इसलिए पैनल में सबकी आय एक जैसी औसत आय मानी गई है।",
+  "The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.": "ये आँकड़े पूरे {country} के हैं, किसी एक शहर या इलाके के नहीं। बड़ा शहर आम तौर पर देश के औसत से ज़्यादा संपन्न और ज़्यादा जुड़ा हुआ होता है।",
+  "People in the countryside ({pct}% of the panel) all said it does not reach them. To ask only city people, choose \"City people only\" (--where city) and run it again.": "गाँव के लोगों (पैनल का {pct}%) ने कहा कि यह उन तक नहीं पहुँचता। सिर्फ़ शहर के लोगों से पूछने के लिए \"सिर्फ़ शहर के लोग\" (--where city) चुनें और दोबारा चलाएँ।",
+  "about {pct}% of city adults in {country}": "{country} के शहरों के लगभग {pct}% वयस्क",
+  "about {pct}% of countryside adults in {country}": "{country} के गाँवों के लगभग {pct}% वयस्क",
+  "Stands for about {pct} of city adults in {country}": "{country} के शहरों के लगभग {pct} वयस्कों की ओर से",
+  "Stands for about {pct} of countryside adults in {country}": "{country} के गाँवों के लगभग {pct} वयस्कों की ओर से",
+  "Not in your sentence: find out first": "आपके वाक्य में नहीं है: पहले पता करें",
+  "Who is on the panel": "पैनल में कौन हो",
+  "The whole country": "पूरा देश",
+  "City people only": "सिर्फ़ शहर के लोग",
+  "Countryside people only": "सिर्फ़ गाँव के लोग"
  },
  "big": [
   [

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import urllib.parse
 
-from . import i18n, llm, prompts, report, review as rv, worldbank, zone
+from . import i18n, llm, prompts, report, review as rv, worldbank, zone, panel
 
 WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -155,6 +155,7 @@ def make_handler(port: int, backend_name, model):
                     # people answer in the language the idea was written in
                     lang=lang if lang != "en" else None,
                     panel_size=20 if data.get("detailed") else 12,
+                    where=s("where") if s("where") in panel.WHERE else "all",
                     crowd=100 if data.get("crowd") else 0,
                     cancelled=gone.is_set,
                 )

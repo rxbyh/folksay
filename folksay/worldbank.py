@@ -109,7 +109,9 @@ def find_country(text: str, fetch: Optional[Fetcher] = None) -> Optional[dict]:
 
 def _latest(code: str, iso3: str, fetch: Fetcher) -> Optional[dict]:
     data = fetch(f"{API}/country/{iso3}/indicator/{code}?format=json&mrnev=1")
-    if not isinstance(data, list) or len(data) < 2 or not data[1]:
+    if not isinstance(data, list) or len(data) < 2:
+        raise DataError("the World Bank API sent an unexpected reply")  # an error page, not "no figure"
+    if not data[1]:
         return None
     row = data[1][0]
     if row.get("value") is None:
@@ -161,6 +163,7 @@ def market_sheet(country: dict, fetch: Optional[Fetcher] = None) -> dict:
         "name": country["name"],
         "source": ATTRIBUTION,
         "figures": figures,
+        "missing": sorted(set(INDICATORS.values()) - set(figures)),
     }
     if errors:
         sheet["incomplete"] = True  # the review says so; nothing is cached

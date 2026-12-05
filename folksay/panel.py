@@ -65,12 +65,19 @@ def readable(text: str, people: List[dict]) -> str:
     return re.sub(r"(?<![A-Za-z0-9])P\d{1,2}(?![A-Za-z0-9])", swap, text or "")
 
 
-def build_panel(sheet: dict, size: int = MAX_TYPES) -> List[dict]:
+WHERE = ("all", "city", "countryside")
+
+
+def build_panel(sheet: dict, size: int = MAX_TYPES, where: str = "all") -> List[dict]:
     """Up to `size` people types, largest share of adults first.
 
     Up to 12, income is split in three tiers. Above 12 it is split in fifths, which is
     the finest split the World Bank figures support (2 ages x 2 places x 5 fifths = 20).
     More "people" than that would be copies of the same figures, so 20 is the ceiling.
+
+    where: "city" or "countryside" keeps only that half of the country, for an idea that
+    can only reach one of them. The freed places go to a finer income split of working-age
+    adults. Shares are then shares of that group, and each person carries a "scope".
     """
     size = max(1, min(int(size), MAX_DETAILED))
     detailed = size > MAX_TYPES
@@ -86,22 +93,33 @@ def build_panel(sheet: dict, size: int = MAX_TYPES) -> List[dict]:
         places = [("any", "city or countryside", 1.0)]
     else:
         places = [("urban", "city", urban / 100), ("rural", "countryside", 1 - urban / 100)]
+    scope = where if where in ("city", "countryside") and urban is not None else "all"
+    if scope != "all":
+        places = [p for p in places if p[1] == scope]
 
     gni = f("gni_per_person_usd")
     shares_ok = all(f(k) is not None for t in TIERS for k in t[3])
-    tiers = []
-    if shares_ok:
-        for tid, label, pop, keys in (FIFTHS if detailed else TIERS):
+
+    def split(table):
+        out = []
+        for tid, label, pop, keys in table:
             share = sum(f(k) for k in keys) / 100
-            monthly = round(gni * share / pop / 12) if gni else None
-            tiers.append((tid, label, pop, monthly))
+            out.append((tid, label, pop, round(gni * share / pop / 12) if gni else None))
+        return out
+
+    if shares_ok:
+        tiers = split(FIFTHS if detailed else TIERS)
+        # one half of the country: working-age adults get the finer split, older adults do not,
+        # or a group of a few percent would take half the places
+        fine = split(FIFTHS) if scope != "all" else tiers
     else:
-        tiers.append(("typical", "typical income", 1.0, round(gni / 12) if gni else None))
+        # national income divided by people: an average, which sits above what most people earn
+        tiers = fine = [("typical", "average income", 1.0, round(gni / 12) if gni else None)]
 
     people = []
     for aid, alabel, aw in ages:
         for pid, plabel, pw in places:
-            for tid, tlabel, tw, monthly in tiers:
+            for tid, tlabel, tw, monthly in (tiers if aid == "senior" else fine):
                 account = None
                 if tid in ("low", "q1", "q2"):
                     account = f("account_poorest40_pct")
@@ -119,7 +137,7 @@ def build_panel(sheet: dict, size: int = MAX_TYPES) -> List[dict]:
                         "account_pct": round(account, 1) if account is not None else None,
                     }
                 )
-    floor = MIN_WEIGHT / 5 if detailed else MIN_WEIGHT
+    floor = MIN_WEIGHT / 5 if detailed or scope != "all" else MIN_WEIGHT
     people = [p for p in people if p["weight"] >= floor] or people
     people.sort(key=lambda p: -p["weight"])
     people = people[:size]
@@ -128,6 +146,8 @@ def build_panel(sheet: dict, size: int = MAX_TYPES) -> List[dict]:
         p["id"] = f"P{i}"
         p["weight"] = round(p["weight"] / total, 3)
         p["country"] = sheet["name"]
+        if scope != "all":
+            p["scope"] = scope
     return people
 
 
@@ -163,7 +183,11 @@ def panel_text(sheet: dict, people: List[dict]) -> str:
     """Compact block handed to the model."""
     lines = [f"MARKET: {sheet['name']} ({sheet['iso3']}). Source: {sheet['source']}."]
     lines += [f"- {x}" for x in sheet_lines(sheet)]
-    lines.append("PEOPLE TYPES (id | who | share of adults | rough income per person per month | has an account):")
+    scope = people[0].get("scope") if people else None
+    of = {"city": "share of city adults", "countryside": "share of countryside adults"}.get(scope, "share of adults")
+    if scope:
+        lines.append(f"The panel is only {scope} people, because the plan can only reach them. The figures above are for the whole country, not for one place.")
+    lines.append(f"PEOPLE TYPES (id | who | {of} | rough income per person per month | has an account):")
     for p in people:
         inc = f"~US${p['monthly_income_usd']:,}" if p["monthly_income_usd"] else "unknown"
         acc = f"~{p['account_pct']:.0f}%" if p["account_pct"] is not None else "unknown"

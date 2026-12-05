@@ -230,7 +230,9 @@
       const split = Object.keys(p.split).map((st) => p.split[st] + " " + T(STANCE[st]).toLowerCase()).join(COMMA());
       v.appendChild(el("p", "meta", T("{k} of the {n} people asked", { k: p.asked, n: crowd.answered }) + " (" + split + ") · " + fullLabel(p)));
     } else {
-      v.appendChild(el("p", "meta", T("Stands for about {pct} of adults in {country}", { pct: pct(p.weight), country: p.country }) + " · " + fullLabel(p)));
+      const of = p.scope === "city" ? "Stands for about {pct} of city adults in {country}"
+        : p.scope === "countryside" ? "Stands for about {pct} of countryside adults in {country}" : "Stands for about {pct} of adults in {country}";
+      v.appendChild(el("p", "meta", T(of, { pct: pct(p.weight), country: p.country }) + " · " + fullLabel(p)));
     }
     v.appendChild(badge(p));
     return v;
@@ -298,6 +300,7 @@
     r.blockers.forEach((x, i) => {
       const c = numbered(b, i + 1);
       c.appendChild(el("p", "title", x.title));
+      if (x.kind === "not_stated") c.appendChild(el("p", "findout", T("Not in your sentence: find out first")));
       c.appendChild(el("p", null, x.why));
       c.appendChild(badge(x));
       r.improvements.forEach((imp, j) => {
@@ -440,7 +443,7 @@
     let req;
     if (pending) { req = Object.assign({}, pending, { country: value }); pending = null; }
     else {
-      req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, crowd: $("crowd").checked, effort: $("effort").value, osm: $("osm").checked, map: $("usemap").checked || $("osm").checked,
+      req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, where: $("where").value, crowd: $("crowd").checked, effort: $("effort").value, osm: $("osm").checked, map: $("usemap").checked || $("osm").checked,
               detailLabel: T(DETAIL[mode] || "Detail") };
     }
     $("more").open = false;

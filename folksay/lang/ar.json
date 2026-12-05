@@ -209,6 +209,18 @@
   ": ": ": ",
   ", ": "، ",
   ". ": ". ",
-  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "لم تصل بعض أرقام البنك الدولي عن {country}، لذلك اللجنة أقل تفصيلًا من المعتاد. أعد المراجعة للحصول على اللجنة الكاملة."
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "لم تصل بعض أرقام البنك الدولي عن {country}، لذلك اللجنة أقل تفصيلًا من المعتاد. أعد المراجعة للحصول على اللجنة الكاملة.",
+  "The World Bank has no income split for {country}, so everyone on the panel has the same average income.": "لا يملك البنك الدولي توزيع الدخل في {country}، لذلك لكل أفراد اللجنة الدخل المتوسط نفسه.",
+  "The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.": "الأرقام عن {country} كلها، لا عن مدينة أو منطقة بعينها. المدينة الكبيرة تكون عادة أغنى وأكثر اتصالًا من متوسط البلد.",
+  "People in the countryside ({pct}% of the panel) all said it does not reach them. To ask only city people, choose \"City people only\" (--where city) and run it again.": "قال سكان الأرياف ({pct}% من اللجنة) جميعًا إن الخدمة لا تصلهم. لسؤال سكان المدن فقط، اختر \"سكان المدن فقط\" (--where city) وأعد المراجعة.",
+  "about {pct}% of city adults in {country}": "نحو {pct}% من البالغين في مدن {country}",
+  "about {pct}% of countryside adults in {country}": "نحو {pct}% من البالغين في أرياف {country}",
+  "Stands for about {pct} of city adults in {country}": "يمثل نحو {pct} من البالغين في مدن {country}",
+  "Stands for about {pct} of countryside adults in {country}": "يمثل نحو {pct} من البالغين في أرياف {country}",
+  "Not in your sentence: find out first": "غير مذكور في جملتك: تحقّق منه أولًا",
+  "Who is on the panel": "من يكون في اللجنة",
+  "The whole country": "البلد كله",
+  "City people only": "سكان المدن فقط",
+  "Countryside people only": "سكان الأرياف فقط"
  }
 }

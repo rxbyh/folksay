@@ -658,8 +658,8 @@ def test_crowd_flag_before_the_idea(monkeypatch):
 
 def test_existing_cache_folder_keeps_its_permissions(tmp_path):
     shared = tmp_path / "shared"
-    shared.mkdir(mode=0o755)
-    os.chmod(shared, 0o755)
+    shared.mkdir(mode=0o750)
+    os.chmod(shared, 0o750)  # wider than the private 0o700, without opening it to everyone
     before = shared.stat().st_mode  # Windows reports its own value here, so compare, do not assume
     cache.private_dir(shared)
     assert shared.stat().st_mode == before
@@ -1193,3 +1193,17 @@ console.log(JSON.stringify(cases.map(([where, price, times, rival]) => {
     out = subprocess.run([node, str(runner), str(_docs() / "try.js"), json.dumps(sheet["figures"]), json.dumps(cases)],
                          capture_output=True, text=True, timeout=30, check=True).stdout
     assert json.loads(out) == json.loads(json.dumps(expected))
+
+
+def test_owner_text_cannot_slow_the_tag_filter_or_pick_a_file():
+    import time
+
+    start = time.monotonic()
+    assert "plan" in prompts.strip_tags("<" + " " * 200_000 + "plan")  # no closing bracket: nothing to remove
+    prompts.strip_tags("<plan " * 20_000)
+    i18n.fact("population: " + "1" * 100_000 + " people (2025)", "es")
+    assert time.monotonic() - start < 2
+    assert prompts.strip_tags("a <plan> b </ plan > c <OWNER_NOTES x=1> d") == "a  b  c  d"
+    with pytest.raises(ValueError):
+        prompts.load_mode("../critics/costs")
+    assert prompts.load_mode("idea")["id"] == "idea"

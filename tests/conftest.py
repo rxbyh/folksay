@@ -31,6 +31,7 @@ COUNTRIES = [
     {"id": "EGY", "iso2Code": "EG", "name": "Egypt, Arab Rep.", "region": {"value": "Nowhere"}},
     {"id": "WLD", "iso2Code": "1W", "name": "World", "region": {"value": "Aggregates"}},
 ]
+TESTLAND = {"iso3": "TST", "iso2": "TL", "name": "Testland"}
 
 
 def fake_worldbank(url, timeout=20.0, missing=()):

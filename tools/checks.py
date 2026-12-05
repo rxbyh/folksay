@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import random
 import statistics
@@ -42,11 +41,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from folksay import llm, panel, review as rv, worldbank  # noqa: E402
+sys.path.insert(0, str(HERE))
 
-_spec = importlib.util.spec_from_file_location("folksay_lookback", HERE / "lookback.py")
-lb = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(lb)
+import lookback as lb  # noqa: E402  (the sibling script: shared runner, judge and saving)
+from folksay import llm, panel, review as rv, worldbank  # noqa: E402
 
 CASES = HERE / "checks_cases.json"
 RUNS = {"price": 3, "flaw": 1, "country": 2}

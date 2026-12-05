@@ -130,7 +130,8 @@ def test_overpass_gives_up_within_budget(monkeypatch):
 
 
 def test_overpass_html_error_page_is_not_data():
-    import io, urllib.request
+    import io
+    import urllib.request
 
     class Resp(io.BytesIO):
         def __enter__(self): return self

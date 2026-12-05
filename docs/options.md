@@ -21,7 +21,7 @@ Modes are plain text files in [`folksay/modes`](https://github.com/rxbyh/folksay
 - `--depth full|lean|quick`: how much the AI writes. A trade between cost and detail that you choose; the default is `full` unless you picked another in `folksay setup` (or set `FOLKSAY_DEPTH`). On the page it is "How much the AI writes".
   - `full`: everyday people, three specialists, a summary. Three model calls.
   - `lean`: no specialists. Two calls, roughly a third less. `--no-experts` means the same.
-  - `quick`: one call that writes a short answer per kind of person, three problems and three tests. You lose the specialists, the suggested changes and where people disagreed. An estimate from reading the prompts, not a measurement, puts it at about a quarter of a full review.
+  - `quick`: one call that writes a short answer per kind of person, three problems and three tests. You lose the specialists, the suggested changes and where people disagreed. In the one run measured so far (Claude Sonnet, nine kinds of people) it used about 6,100 tokens, against about 15,900 for a full review of a similar idea measured earlier: roughly 40%. One run each, so treat it as a rough guide.
 - `--crowd [N]` and `--max-tokens N`: experimental, see [crowd.md](crowd.md).
 
 ## Your area

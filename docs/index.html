@@ -27,7 +27,8 @@
     </div>
     <div class="pair">
       <label><span data-i18n>Your price (what you charge for one sale)</span><input id="price" inputmode="decimal"></label>
-      <label><span data-i18n>How many times a month does the same customer buy?</span><input id="times" inputmode="decimal" value="1"></label>
+      <label><span data-i18n>How often does the same customer buy?</span>
+        <select id="times"><option value="30" data-i18n>Every day</option><option value="12" data-i18n>A few times a week</option><option value="4" data-i18n>Once a week</option><option value="2" data-i18n>Twice a month</option><option value="1" selected data-i18n>Once a month</option><option value="0.33" data-i18n>Every few months</option><option value="once" data-i18n>Only once</option></select></label>
     </div>
     <div class="pair">
       <label><span data-i18n>What others charge for the same (optional)</span><input id="rival" inputmode="decimal"></label>

@@ -302,7 +302,20 @@
   "Worked out from World Bank figures, with no AI.": "根据世界银行数据算出，未使用 AI。",
   "Type a number, like 120 or 4.50.": "请输入数字，例如 120 或 4.50。",
   "Try again": "重试",
-  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "世界银行没有 {country} 的收入数据，所以无法把价格与人们的收入作比较。"
+  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "世界银行没有 {country} 的收入数据，所以无法把价格与人们的收入作比较。",
+  "How often does the same customer buy?": "同一位顾客多久买一次？",
+  "Every day": "每天",
+  "A few times a week": "每周几次",
+  "Once a week": "每周一次",
+  "Twice a month": "每月两次",
+  "Once a month": "每月一次",
+  "Every few months": "每隔几个月",
+  "Only once": "只买一次",
+  "One payment of {cost}, set against what each person earns in a month.": "一次性支付 {cost}，与每人一个月的收入相比。",
+  "Copy a link to this result": "复制这个结果的链接",
+  "Link copied": "链接已复制",
+  "Nearly all adults in {country} could pay this easily.": "{country} 几乎所有成年人都能轻松负担。",
+  "For nearly all adults in {country} this is out of reach.": "{country} 几乎所有成年人都负担不起。"
  },
  "big": [
   [

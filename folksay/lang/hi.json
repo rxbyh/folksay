@@ -302,7 +302,20 @@
   "Worked out from World Bank figures, with no AI.": "विश्व बैंक के आँकड़ों से निकाला गया, बिना AI के।",
   "Type a number, like 120 or 4.50.": "कोई संख्या लिखें, जैसे 120 या 4.50।",
   "Try again": "फिर कोशिश करें",
-  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "विश्व बैंक के पास {country} की आय का आँकड़ा नहीं है, इसलिए कीमत की तुलना लोगों की कमाई से नहीं हो सकी।"
+  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "विश्व बैंक के पास {country} की आय का आँकड़ा नहीं है, इसलिए कीमत की तुलना लोगों की कमाई से नहीं हो सकी।",
+  "How often does the same customer buy?": "एक ही ग्राहक कितनी बार खरीदता है?",
+  "Every day": "हर दिन",
+  "A few times a week": "हफ़्ते में कुछ बार",
+  "Once a week": "हफ़्ते में एक बार",
+  "Twice a month": "महीने में दो बार",
+  "Once a month": "महीने में एक बार",
+  "Every few months": "कुछ महीनों में एक बार",
+  "Only once": "सिर्फ़ एक बार",
+  "One payment of {cost}, set against what each person earns in a month.": "{cost} का एक ही भुगतान, हर व्यक्ति की एक महीने की कमाई के मुकाबले।",
+  "Copy a link to this result": "इस नतीजे का लिंक कॉपी करें",
+  "Link copied": "लिंक कॉपी हो गया",
+  "Nearly all adults in {country} could pay this easily.": "{country} के लगभग सभी वयस्क इसे आसानी से चुका सकते हैं।",
+  "For nearly all adults in {country} this is out of reach.": "{country} के लगभग सभी वयस्कों की पहुँच से यह बाहर है।"
  },
  "big": [
   [

@@ -228,10 +228,12 @@
     const mine = ++turn;
     const sel = $("country"), iso3 = sel.value, name = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
     if (!iso3) return;
-    const p = readNumber("price"), r = readNumber("rival"), t = readNumber("times");
-    if (!p.ok || !r.ok || !t.ok) { status(T("Type a number, like 120 or 4.50."), "error"); $(!p.ok ? "price" : !t.ok ? "times" : "rival").focus(); return; }
+    const p = readNumber("price"), r = readNumber("rival");
+    if (!p.ok || !r.ok) { status(T("Type a number, like 120 or 4.50."), "error"); $(!p.ok ? "price" : "rival").focus(); return; }
     let price = p.value, other = r.value;
-    const times = Math.min(t.value || 1, 100), local = $("currency").value === "local";
+    // "only once" sets one payment against one month of income
+    const once = $("times").value === "once", times = once ? 1 : Number($("times").value) || 1, local = $("currency").value === "local";
+    remember();
     status(T("Looking up public figures"));
     $("out").setAttribute("aria-busy", "true");
     let fig, fx = null;
@@ -266,7 +268,9 @@
     if (price && !sum.bands) box.appendChild(el("p", "error", T("The World Bank has no income figure for {country}, so the price could not be compared with what people earn.", { country: name })));
     if (sum.bands) {
       const [a, b, c] = tenths(sum.bands.map((x) => x.adults));
-      box.appendChild(el("p", "lead", T("Out of every 10 adults in {country}, about {a} could pay this easily, for {b} it would be a stretch, and for {c} it is out of reach.", { country: name, a, b, c })));
+      const lead = a === 10 ? "Nearly all adults in {country} could pay this easily." : c === 10 ? "For nearly all adults in {country} this is out of reach."
+        : "Out of every 10 adults in {country}, about {a} could pay this easily, for {b} it would be a stretch, and for {c} it is out of reach.";
+      box.appendChild(el("p", "lead", T(lead, { country: name, a, b, c })));
       const bar = box.appendChild(el("div", "bar"));
       bar.setAttribute("aria-hidden", "true");
       sum.bands.forEach((x) => { if (x.adults) { const seg = bar.appendChild(el("i", x.band)); seg.style.flexGrow = String(x.adults); } });
@@ -276,7 +280,7 @@
         li.appendChild(el("strong", null, T(BAND[x.band][0])));
         li.appendChild(el("span", null, T(BAND[x.band][1], { n: headCount(x.adults) })));
       });
-      box.appendChild(el("p", "note", T("One customer would spend about {cost} a month.", { cost: cash(price * times) }) + " " +
+      box.appendChild(el("p", "note", T(once ? "One payment of {cost}, set against what each person earns in a month." : "One customer would spend about {cost} a month.", { cost: cash(price * times) }) + " " +
         T("The 5% and 15% lines are a reading aid, not a rule. What people will pay for depends on what it replaces.")));
     } else if (!price) {
       box.appendChild(el("p", "note", T("Give a price to see what share of each group's income it would take.")));
@@ -317,7 +321,33 @@
     const years = Object.values(fig).map((v) => v.year).filter(Boolean).sort();
     out.appendChild(el("p", "note small", T("Worked out from World Bank figures, with no AI.") + " " + T("Sources") + ": The World Bank: World Development Indicators (data.worldbank.org), CC BY 4.0. " +
       T("Figures from {from} to {to}. Shares of adults assume age, place and income are independent. They are rough.", { from: years[0] || "", to: years[years.length - 1] || "" })));
+    const share = out.appendChild(el("button", "share", T("Copy a link to this result")));
+    share.type = "button";
+    share.addEventListener("click", () => {
+      const done = () => { share.textContent = T("Link copied"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, () => {});
+    });
+    if (!(navigator.clipboard && navigator.clipboard.writeText)) share.hidden = true;  // the address bar holds the same link
     title.focus({ preventScroll: true });
+  }
+
+  // The address holds what was typed, so a result can be sent to someone else. Numbers and choices only.
+  const FIELDS = { country: "country", price: "price", times: "times", rival: "rival", currency: "money", where: "who" };
+  function remember() {
+    const q = new URLSearchParams();
+    Object.entries(FIELDS).forEach(([id, key]) => { const v = $(id).value.trim(); if (v) q.set(key, v); });
+    try { history.replaceState(null, "", location.pathname + "?" + q.toString()); } catch (e) { /* a file opened from disk */ }
+  }
+  function recall() {
+    const q = new URLSearchParams(location.search);
+    let any = false;
+    Object.entries(FIELDS).forEach(([id, key]) => {
+      const v = q.get(key), box = $(id);
+      if (v == null || id === "country") return;
+      if (box.tagName === "SELECT") { if (Array.from(box.options).some((o) => o.value === v)) box.value = v; }
+      else if (/^[\d.,]{1,14}$/.test(v)) { box.value = v; any = any || id === "price"; }
+    });
+    return any;
   }
 
   function moneyLabel() {
@@ -357,6 +387,7 @@
       moneyLabel();
       $("go").disabled = false;
       if (!shown) clear($("out"));
+      if (!shown && want && first && first.id === want && recall()) show();  // opened from a shared link
     } catch (e) {
       const out = $("out");
       status(T("The World Bank did not answer. Try again in a moment."), "error");

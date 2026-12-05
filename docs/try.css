@@ -45,3 +45,4 @@ summary{cursor:pointer;font-weight:700;color:var(--accent-ink);padding:6px 0}
 .about{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
 .about a{display:inline-block;padding:9px 18px;border:2px solid var(--accent);border-radius:99px;text-decoration:none;color:var(--accent-ink);font-weight:700}
 @media (max-width:480px){.pair{grid-template-columns:1fr}form .pair:first-child label+label{margin-top:12px}button{width:100%}}
+.share{background:none;color:var(--accent-ink);border:2px solid var(--accent);margin-top:14px;padding:9px 18px}

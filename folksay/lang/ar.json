@@ -302,6 +302,19 @@
   "Worked out from World Bank figures, with no AI.": "محسوب من أرقام البنك الدولي، بلا ذكاء اصطناعي.",
   "Type a number, like 120 or 4.50.": "اكتب رقمًا، مثل 120 أو 4.50.",
   "Try again": "حاول مجددًا",
-  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "لا يملك البنك الدولي رقمًا للدخل في {country}، لذا تعذّرت مقارنة السعر بما يكسبه الناس."
+  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "لا يملك البنك الدولي رقمًا للدخل في {country}، لذا تعذّرت مقارنة السعر بما يكسبه الناس.",
+  "How often does the same customer buy?": "كم مرة يشتري الزبون نفسه؟",
+  "Every day": "كل يوم",
+  "A few times a week": "عدة مرات في الأسبوع",
+  "Once a week": "مرة في الأسبوع",
+  "Twice a month": "مرتين في الشهر",
+  "Once a month": "مرة في الشهر",
+  "Every few months": "كل بضعة أشهر",
+  "Only once": "مرة واحدة فقط",
+  "One payment of {cost}, set against what each person earns in a month.": "دفعة واحدة قدرها {cost}، مقارنةً بما يكسبه كل شخص في شهر.",
+  "Copy a link to this result": "انسخ رابط هذه النتيجة",
+  "Link copied": "تم نسخ الرابط",
+  "Nearly all adults in {country} could pay this easily.": "يستطيع معظم البالغين في {country} دفعه بسهولة.",
+  "For nearly all adults in {country} this is out of reach.": "هذا بعيد عن متناول معظم البالغين في {country}."
  }
 }

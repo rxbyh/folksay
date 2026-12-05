@@ -302,6 +302,19 @@
   "Worked out from World Bank figures, with no AI.": "Calculado con cifras del Banco Mundial, sin IA.",
   "Type a number, like 120 or 4.50.": "Escribe un número, como 120 o 4,50.",
   "Try again": "Intentar de nuevo",
-  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "El Banco Mundial no tiene cifra de ingreso para {country}, así que no se pudo comparar el precio con lo que gana la gente."
+  "The World Bank has no income figure for {country}, so the price could not be compared with what people earn.": "El Banco Mundial no tiene cifra de ingreso para {country}, así que no se pudo comparar el precio con lo que gana la gente.",
+  "How often does the same customer buy?": "¿Cada cuánto te compra el mismo cliente?",
+  "Every day": "Todos los días",
+  "A few times a week": "Varias veces por semana",
+  "Once a week": "Una vez por semana",
+  "Twice a month": "Dos veces al mes",
+  "Once a month": "Una vez al mes",
+  "Every few months": "Cada pocos meses",
+  "Only once": "Una sola vez",
+  "One payment of {cost}, set against what each person earns in a month.": "Un solo pago de {cost}, comparado con lo que gana cada persona en un mes.",
+  "Copy a link to this result": "Copiar un enlace a este resultado",
+  "Link copied": "Enlace copiado",
+  "Nearly all adults in {country} could pay this easily.": "Casi todos los adultos en {country} podrían pagarlo sin problema.",
+  "For nearly all adults in {country} this is out of reach.": "A casi todos los adultos en {country} no les alcanza."
  }
 }

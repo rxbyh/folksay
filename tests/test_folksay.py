@@ -1043,3 +1043,13 @@ def test_checks_cases_file_is_complete():
         keys = [u["key"] for u in ck.units(part, cases, runs)]
         assert len(keys) == len(set(keys))
     assert sum(u["arm"] == "folksay" for u in ck.units("price", cases, 3)) == 60
+
+
+def test_checks_flaw_leaves_out_a_country_with_a_gap_in_its_figures(tmp_path, monkeypatch, capsys):
+    ck, backend, tmp = _checks(tmp_path, monkeypatch)
+    monkeypatch.setattr(worldbank, "_http_json", lambda url, timeout=20.0: fake_worldbank(url, timeout, missing=("FX.OWN.TOTL.40.ZS",)))
+    out = tmp / "flaw.json"
+    assert ck.main(["flaw", "--run", "demo:", "--parallel", "1", "-o", str(out)]) == 0
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert state["valid"]["b1"]["real"] is None and "no figure for" in state["valid"]["b1"]["found"]
+    assert not backend.seen and not state["runs"]

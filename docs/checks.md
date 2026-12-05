@@ -4,7 +4,24 @@ The [look-back test](lookback.md) asked whether folksay can tell why a business 
 
 All three use invented ideas, in `tools/checks_cases.json`. No real business is involved. The cases and the rules below were committed before any run, and the script refuses results made with a different version of the cases file.
 
-**No result yet.** This page will carry the numbers when the checks have been run, whether they pass or not.
+## Results so far (5 December 2026, Claude Sonnet 5.5, depth `lean`)
+
+| Check | State | Result |
+| --- | --- | --- |
+| 1. Price | 23 of 60 reviews done | No verdict yet. So far the share saying yes never rose with the price in 2 of 4 ideas |
+| 2. Planted flaw | 7 of 12 ideas done | No verdict yet, and a pass is out of reach in practice: both named the flaw in 7 of 7, with no false alarm |
+| 3. Country | 46 of 48 runs done | **Did not pass.** folksay 5 of 6, the direct question 6 of 6. The two missing runs cannot change it |
+
+**What this says.** Given the country figures, the model reads them: it names a planted flaw every time and talks about price where incomes are low. But it does so just as well when asked one direct question with the same figures as when it writes a whole review. In these runs a review used about 12,000 tokens and 45 seconds, the direct question about 1,900 tokens and 6 seconds. What folksay adds here is the figures and the table of who can afford it, which are worked out in code. The longer review did not add to that.
+
+Details:
+
+- **Price.** One full run of four ideas and part of a second. Share saying yes at the four prices, lowest price first: lunches 36, 27, 27, 18 (median of two runs); home barber 44, 43, 41, 20; shared office 18, 35, 18, 18; piano lessons 33, 15, 20, 9; water refills 38, missing, 43, 43. The share falls at the highest price in most ideas but wobbles in the middle. The gap between two runs at the same price was 0 to 18 points in the one idea run twice. Too little to judge.
+- **Planted flaw.** Seven ideas had both versions reviewed (two too dear, three online only, two no cash). folksay and the direct question each named the flaw in all seven and in none of the seven versions without it. Four ideas were held back because some World Bank figures did not arrive that day, and one because the World Bank has no income split for that country. To pass, the direct question would have to miss the flaw in at least three of the ideas still to run.
+- **Country.** In five of six ideas folksay raised "most people cannot afford it" more often in the lower-income country. In the sixth (a weekly box of dinner ingredients at 45 dollars) it raised it in both countries. The direct question raised it more in the lower-income country in all six.
+- The judge's answers were read by hand against the titles of the problems and looked right. It was strict: "partly" was counted as no.
+
+Changed after these runs, without touching the cases or the rules: reviews now run three at a time (`--parallel`), and an idea in a country with a permanent gap in its figures is left out before any model is asked, instead of being tried again for ever.
 
 ## 1. Price: does a dearer plan lose people, and do two runs agree?
 
@@ -52,6 +69,6 @@ python tools/checks.py flaw    --run claude:sonnet
 python tools/checks.py country --run claude:sonnet
 ```
 
-Each saves to its own file (`checks-price.json` and so on) as it goes. Run the same command again and it only does what is missing. `--max-reviews 20` stops after twenty new reviews, to spread the work over several sittings. `--depth quick` uses the one-call review, which costs less; the default is `lean` (people and summary, no specialists). A file made at one depth cannot be continued at another.
+Each saves to its own file (`checks-price.json` and so on) as it goes. Run the same command again and it only does what is missing. `--max-reviews 20` stops after twenty new reviews, to spread the work over several sittings. `--depth quick` uses the one-call review, which costs less; the default is `lean` (people and summary, no specialists). A file made at one depth cannot be continued at another. Three reviews run at the same time (`--parallel 1` to 4); this changes the waiting, not the tokens.
 
 Rough cost with Claude Sonnet, from one measured review at each depth: about 11,000 tokens a review at `lean` and about 6,000 at `quick`. So at `lean`: price about 660,000 tokens, flaw up to 260,000, country about 260,000, plus a little for the direct questions and the judge. Your numbers will differ.

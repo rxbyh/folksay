@@ -23,6 +23,7 @@ fails is a result too, and is published the same way.
 Each check saves to its own file (checks-price.json and so on) as it goes; running the same
 command again only does what is missing. --max-reviews N stops after N new folksay reviews.
 --depth chooses how much the model writes in each review (default lean: no specialists).
+--parallel N runs N reviews at the same time (default 3): the same tokens, less waiting.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ import random
 import statistics
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -120,7 +122,9 @@ def flaw_is_real(case: dict) -> tuple:
     u = {"country": case["country"], "where": case.get("where", "all"), "price": case["flawed"].get("price"), "times": case.get("times", 1)}
     sheet, group = sheet_for(u)
     if sheet.get("incomplete"):
-        return None, "figures incomplete"
+        return None, "some figures did not arrive; it is checked again next time"
+    if sheet.get("missing"):  # a review of it would never count, so it is left out before any model is asked
+        return None, "the World Bank has no figure for: " + ", ".join(sheet["missing"])
     fig = sheet["figures"]
     if case["kind"] == "price":
         share = sum(p["weight"] for p in group if p.get("band") == "out")
@@ -272,6 +276,7 @@ def main(argv=None) -> int:
     ap.add_argument("--runs", type=int, default=None, help="runs of each case (default: 3 for price, 1 for flaw, 2 for country)")
     ap.add_argument("--depth", choices=list(llm.DEPTHS), default="lean", help="how much the model writes in each folksay review (default lean)")
     ap.add_argument("--max-reviews", type=int, default=None, metavar="N", help="stop after N new folksay reviews")
+    ap.add_argument("--parallel", type=int, default=3, metavar="N", help="reviews running at the same time (default 3; same tokens, less waiting)")
     ap.add_argument("--summary", action="store_true", help="only print the result from the saved file")
     ap.add_argument("-o", "--output", default=None)
     a = ap.parse_args(argv)
@@ -297,6 +302,8 @@ def main(argv=None) -> int:
     runs = a.runs or RUNS[a.check]
     if not 1 <= runs <= 10:
         ap.error("--runs must be between 1 and 10")
+    if not 1 <= a.parallel <= 4:
+        ap.error("--parallel must be between 1 and 4")
     state["model"] = a.run
 
     def save():
@@ -311,7 +318,8 @@ def main(argv=None) -> int:
 
     if a.check == "flaw":  # no model: is each planted flaw really in the figures?
         for c in cases["flaw"]["cases"]:
-            if state["valid"].get(c["id"], {}).get("real") is None:
+            started = any(k.startswith(c["id"] + "|") for k in state["runs"])
+            if state["valid"].get(c["id"], {}).get("real") is None or not started:
                 try:
                     real, found = flaw_is_real(c)
                 except Exception as exc:
@@ -331,33 +339,53 @@ def main(argv=None) -> int:
     cap = left if a.max_reviews is None else min(left, max(0, a.max_reviews))
     print(f"{left} folksay reviews still to do; this sitting does {cap}, roughly {cap * REVIEW_TOKENS[a.depth]:,} tokens "
           "(from single measurements; yours will differ).", file=sys.stderr)
-    done = 0
+    # Each job is one review followed by its direct question, so the two stay in step.
+    jobs, taken, done = [], set(), 0
     for u in todo:
         k = u["key"]
         if u["arm"] == "folksay":
             if done >= cap:
                 continue
             done += 1
-        elif k.replace("|direct|", "|folksay|") not in state["runs"]:
-            continue  # the direct question follows its review, so the two stay in step
-        print(f"  {k} ...", file=sys.stderr, flush=True)
-        start = time.monotonic()
+            taken.add(k)
+            jobs.append([u])
+        elif k.replace("|direct|", "|folksay|") in taken:
+            next(j for j in jobs if j[0]["key"] == k.replace("|direct|", "|folksay|")).append(u)
+        elif k.replace("|direct|", "|folksay|") in state["runs"]:
+            jobs.append([u])
+    for code in sorted({u["country"] for j in jobs for u in j}):  # fetch each country once, before the threads start
         try:
-            r = run_unit(u, backend, a.depth)
-        except Exception as exc:  # one failure must not lose the rest; it is tried again next time
-            state["failed"][k] = str(exc)[:300]
-            print(f"    failed: {exc}", file=sys.stderr)
+            sheet_for({"country": code, "where": "all", "price": None})
+        except Exception:
+            pass
+
+    def work(job):
+        results = []
+        for u in job:
+            start = time.monotonic()
+            try:
+                r = run_unit(u, backend, a.depth)
+            except Exception as exc:  # one failure must not lose the rest; it is tried again next time
+                results.append((u["key"], None, str(exc)[:300]))
+                break
+            if r.get("void"):
+                results.append((u["key"], None, "figures missing"))
+                break
+            r["seconds"] = round(time.monotonic() - start)
+            results.append((u["key"], r, None))
+        return results
+
+    with ThreadPoolExecutor(max_workers=a.parallel) as pool:
+        for future in as_completed([pool.submit(work, j) for j in jobs]):
+            for k, r, error in future.result():
+                if error:
+                    state["failed"][k] = error
+                    print(f"  {k} not counted ({error}). It will be tried again next time.", file=sys.stderr, flush=True)
+                else:
+                    state["runs"][k] = r
+                    state["failed"].pop(k, None)
+                    print(f"  {k} done in {r['seconds']} s", file=sys.stderr, flush=True)
             save()
-            continue
-        if r.get("void"):
-            state["failed"][k] = "figures missing"
-            print("    not counted: the country figures were incomplete. It will be tried again next time.", file=sys.stderr)
-            save()
-            continue
-        r["seconds"] = round(time.monotonic() - start)
-        state["runs"][k] = r
-        state["failed"].pop(k, None)
-        save()
 
     if a.check != "price":  # the judge sees both kinds of list mixed, and is not told which is which
         waiting = sorted(k for k in state["runs"] if k not in state["judgements"] and k in by_key)

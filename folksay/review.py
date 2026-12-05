@@ -282,6 +282,8 @@ def review(
     sheets, people, market_blocks = [], [], []
     for c in found:
         sheet = worldbank.market_sheet(c)
+        if sheet.get("incomplete"):
+            warnings.append(_("Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.").format(country=sheet["name"]))
         group = panel.build_panel(sheet, per_country)
         sheets.append(sheet)
         people.extend(group)

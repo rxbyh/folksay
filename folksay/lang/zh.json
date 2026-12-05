@@ -208,7 +208,8 @@
   "The specialists could not be asked, so this review has only the people.": "没能询问专家，所以这次评估只有普通人的回答。",
   ": ": "：",
   ", ": "，",
-  ". ": "。"
+  ". ": "。",
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "{country}的部分世界银行数据没有取到，所以这次的小组比平时粗略。请重新评估一次，以得到完整的小组。"
  },
  "big": [
   [

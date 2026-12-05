@@ -208,6 +208,7 @@
   "The specialists could not be asked, so this review has only the people.": "تعذّر سؤال المختصين، لذلك تضم هذه المراجعة إجابات الناس فقط.",
   ": ": ": ",
   ", ": "، ",
-  ". ": ". "
+  ". ": ". ",
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "لم تصل بعض أرقام البنك الدولي عن {country}، لذلك اللجنة أقل تفصيلًا من المعتاد. أعد المراجعة للحصول على اللجنة الكاملة."
  }
 }

@@ -660,3 +660,28 @@ def test_existing_cache_folder_keeps_its_permissions(tmp_path):
     before = shared.stat().st_mode  # Windows reports its own value here, so compare, do not assume
     cache.private_dir(shared)
     assert shared.stat().st_mode == before
+
+
+def test_figures_that_fail_once_are_asked_again(monkeypatch):
+    seen = {}
+
+    def flaky(url, timeout=20.0):
+        if "SI.DST" in url and seen.setdefault(url, 0) == 0:
+            seen[url] = 1
+            raise worldbank.DataError("could not reach the World Bank API: timed out")
+        return fake_worldbank(url)
+
+    sheet = worldbank.market_sheet(TESTLAND, flaky)
+    assert seen and "incomplete" not in sheet
+    assert any(k.startswith("income_share") for k in sheet["figures"])
+
+
+def test_incomplete_figures_are_announced(monkeypatch, backend):
+    def broken(url, timeout=20.0):
+        if "SI.DST" in url:
+            raise worldbank.DataError("could not reach the World Bank API: timed out")
+        return fake_worldbank(url)
+
+    monkeypatch.setattr(worldbank, "_http_json", broken)
+    result = rv.review("Healthy lunches for offices, 6 dollars each", countries=["Testland"], backend=backend, use_cache=False)
+    assert any("did not arrive" in w for w in result["warnings"])

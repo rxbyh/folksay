@@ -99,7 +99,7 @@ How the prompts are built to avoid flattery is in [docs/how-it-works.md](https:/
 
 ## Limits you should know
 
-- **Not validated yet.** This is a first version. There is no published evidence yet that a folksay review beats asking a model directly. Tests for that (planted flaws, shuffled markets, blind comparison) are planned and results will be published here, whatever they show. Feedback from people who try it on a real idea is the most useful thing you can send: open an issue.
+- **Not validated yet.** This is a first version. There is no published evidence yet that a folksay review beats asking a model directly. The one look-back done so far, on two real businesses, is in [docs/lookback.md](https://github.com/rxbyh/folksay/blob/main/docs/lookback.md): it named what closed the one that failed, and did not tell it apart from the one that survived. Tests for that (planted flaws, shuffled markets, blind comparison) are planned and results will be published here, whatever they show. Feedback from people who try it on a real idea is the most useful thing you can send: open an issue.
 - **National averages.** Figures describe a whole country and hide differences inside it.
 - **Rough weights.** Shares multiply age, place and income as if they were independent. They are not.
 - **Income is a proxy.** "Income per person per month" is national income per person scaled by each tier's share of income. It is not a household survey.

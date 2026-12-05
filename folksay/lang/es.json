@@ -208,6 +208,7 @@
   "The specialists could not be asked, so this review has only the people.": "No se pudo consultar a los especialistas, así que esta revisión solo tiene a las personas.",
   ": ": ": ",
   ", ": ", ",
-  ". ": ". "
+  ". ": ". ",
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "Algunas cifras del Banco Mundial para {country} no llegaron, así que el panel es menos detallado de lo normal. Repite la revisión para obtener el panel completo."
  }
 }

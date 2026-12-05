@@ -208,7 +208,8 @@
   "The specialists could not be asked, so this review has only the people.": "विशेषज्ञों से पूछा नहीं जा सका, इसलिए इस समीक्षा में सिर्फ़ लोगों के जवाब हैं।",
   ": ": ": ",
   ", ": ", ",
-  ". ": "। "
+  ". ": "। ",
+  "Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.": "{country} के कुछ विश्व बैंक आँकड़े नहीं मिले, इसलिए पैनल सामान्य से कम विस्तृत है। पूरा पैनल पाने के लिए समीक्षा दोबारा चलाएँ।"
  },
  "big": [
   [

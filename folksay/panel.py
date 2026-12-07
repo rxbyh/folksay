@@ -68,8 +68,12 @@ def readable(text: str, people: List[dict]) -> str:
 WHERE = ("all", "city", "countryside")
 
 
-def build_panel(sheet: dict, size: int = MAX_TYPES, where: str = "all") -> List[dict]:
+def build_panel(sheet: dict, size: int = MAX_TYPES, where: str = "all", rest: Optional[List[dict]] = None) -> List[dict]:
     """Up to `size` people types, largest share of adults first.
+
+    Each weight is the type's real share of the adults in scope. Types that do not fit in
+    the panel are not asked, but they are still people: pass a list as `rest` to receive
+    them, so that head counts can include them instead of crediting them to the others.
 
     Up to 12, income is split in three tiers. Above 12 it is split in fifths, which is
     the finest split the World Bank figures support (2 ages x 2 places x 5 fifths = 20).
@@ -138,16 +142,21 @@ def build_panel(sheet: dict, size: int = MAX_TYPES, where: str = "all") -> List[
                     }
                 )
     floor = MIN_WEIGHT / 5 if detailed or scope != "all" else MIN_WEIGHT
+    left = [p for p in people if p["weight"] < floor] if any(p["weight"] >= floor for p in people) else []
     people = [p for p in people if p["weight"] >= floor] or people
     people.sort(key=lambda p: -p["weight"])
-    people = people[:size]
-    total = sum(p["weight"] for p in people)
+    people, left = people[:size], people[size:] + left
     for i, p in enumerate(people, 1):
         p["id"] = f"P{i}"
-        p["weight"] = round(p["weight"] / total, 3)
+    within = sum(pw for _pid, _plabel, pw in places) or 1  # 1 for the whole country, else that half's share
+    for p in people + left:
+        # the real share, not rescaled to add up to 1: a panel of six must not stand for everyone
+        p["weight"] = round(p["weight"] / within, 3)
         p["country"] = sheet["name"]
         if scope != "all":
             p["scope"] = scope
+    if rest is not None:
+        rest.extend(left)
     return people
 
 
@@ -172,8 +181,10 @@ def reach(group: List[dict], sheet: dict, monthly_cost: Optional[float] = None) 
             if p["cost_pct"] is not None else None
 
 
-def reach_summary(people: List[dict], price: Optional[float], times: float) -> Optional[dict]:
-    """Totals for the table: adults in each band. None when nothing can be counted."""
+def reach_summary(people: List[dict], price: Optional[float], times: float, rest: Optional[List[dict]] = None) -> Optional[dict]:
+    """Totals for the table: adults in each band. None when nothing can be counted.
+    `rest` is the people types left out of the panel: they are counted here, never asked."""
+    asked, people = people, people + (rest or [])
     if not any(p.get("adults") for p in people):
         return None
     out = {"price_usd": price, "times_per_month": times if price else None,
@@ -182,13 +193,15 @@ def reach_summary(people: List[dict], price: Optional[float], times: float) -> O
     if price and any(p.get("band") for p in people):
         out["bands"] = [{"band": b, "from_pct": lo, "to_pct": hi,
                          "adults": sum(p["adults"] or 0 for p in people if p.get("band") == b),
-                         "types": sum(1 for p in people if p.get("band") == b)} for b, lo, hi in BANDS]
+                         "types": sum(1 for p in asked if p.get("band") == b)} for b, lo, hi in BANDS]
     return out
 
 
-def rival_summary(people: List[dict], price: Optional[float], rival_price: Optional[float], times: float) -> Optional[dict]:
+def rival_summary(people: List[dict], price: Optional[float], rival_price: Optional[float], times: float,
+                  rest: Optional[List[dict]] = None) -> Optional[dict]:
     """What the same people could afford at the price rivals charge, next to the owner's price.
     Arithmetic only: no model, and nothing about any real business."""
+    people = people + (rest or [])
     if not rival_price:
         return None
     out = {"price_usd": rival_price, "monthly_cost_usd": round(rival_price * times, 2), "difference_pct": None, "bands": None}

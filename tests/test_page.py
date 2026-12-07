@@ -97,18 +97,22 @@ def test_try_page_does_the_same_sums_as_the_program(tmp_path):
     cases = [("all", 6, 20, 5), ("city", 6, 20, None), ("countryside", None, 1, 4), ("all", 0.37, 3, 0.11)]
     expected = []
     for where, price, times, rival in cases:
-        people = panel.build_panel(sheet, panel.MAX_TYPES, where)
+        rest = []
+        people = panel.build_panel(sheet, panel.MAX_TYPES, where, rest)
         panel.reach(people, sheet, price * times if price else None)
+        panel.reach(rest, sheet, price * times if price else None)
         slim = [{k: p.get(k) for k in ("key", "short", "weight", "monthly_income_usd", "adults", "cost_pct", "band")} for p in people]
-        expected.append({"people": slim, "summary": panel.reach_summary(people, price, times), "rival": panel.rival_summary(people, price, rival, times)})
+        expected.append({"people": slim, "summary": panel.reach_summary(people, price, times, rest), "rival": panel.rival_summary(people, price, rival, times, rest)})
     js = """
 const c = require(process.argv[2]);
 const fig = JSON.parse(process.argv[3]), cases = JSON.parse(process.argv[4]);
 console.log(JSON.stringify(cases.map(([where, price, times, rival]) => {
-  const people = c.buildPanel(fig, where);
+  const rest = [];
+  const people = c.buildPanel(fig, where, rest);
   c.reach(people, fig, price ? price * times : null);
+  c.reach(rest, fig, price ? price * times : null);
   const slim = people.map((p) => ({ key: p.key, short: p.short, weight: p.weight, monthly_income_usd: p.monthly_income_usd, adults: p.adults, cost_pct: p.cost_pct, band: p.band }));
-  return { people: slim, summary: c.summary(people, price, times), rival: c.rival(people, price, rival, times) };
+  return { people: slim, summary: c.summary(people, price, times, rest), rival: c.rival(people, price, rival, times, rest) };
 })));
 """
     runner = tmp_path / "run.js"

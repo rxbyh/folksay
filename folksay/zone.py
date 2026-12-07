@@ -245,8 +245,13 @@ def count_businesses(lat: float, lon: float, radius: int = RADIUS_M, fetch=None,
 
 
 def counts_text(zone: dict, counts: dict) -> str:
-    rows = ", ".join(f"{k}: {v}" for k, v in counts["counts"].items())
+    # a zero is not shown: an empty map would read as "no competition", and it is more often "not mapped"
+    rows = ", ".join(f"{k}: {v}" for k, v in counts["counts"].items() if v)
+    if not rows:
+        return (f"AREA COUNTS: OpenStreetMap has nothing mapped within {counts['radius_m']} m of the centre of the "
+                "owner's area. That says the map is empty there, not that the area is: do not conclude anything about competition from it.")
     return (
         f"AREA COUNTS within {counts['radius_m']} m of the centre of the owner's area, "
-        f"from OpenStreetMap. Coverage is uneven, so treat each number as a minimum: {rows}."
+        f"from OpenStreetMap. Coverage is uneven, so treat each number as a minimum, and a kind that is "
+        f"not listed as not mapped rather than absent: {rows}."
     )

@@ -73,11 +73,16 @@ class Cancelled(Exception):
     """The person closed the page: stop spending their plan."""
 
 
-def _ask(backend, system, prompt, tag, use_cache, calls) -> dict:
+def _ask(backend, system, prompt, tag, use_cache, calls, usable=None) -> dict:
+    """One model call, answered from the cache when the same question was asked before.
+
+    usable: a check on the parsed answer. Only an answer that passes is kept in the cache, and a
+    cached one that fails is asked again: a reply that parsed but said nothing must not come back
+    on every retry."""
     k = cache.key(backend.name, backend.model, getattr(backend, "effort", ""), system, prompt)
     if use_cache:
         hit = cache.get("llm", k)
-        if hit:
+        if isinstance(hit, dict) and (usable is None or usable(hit)):
             calls.append({"call": tag, "cached": True, "input_tokens": 0, "output_tokens": 0})
             return hit
     last: Optional[Exception] = None
@@ -89,7 +94,7 @@ def _ask(backend, system, prompt, tag, use_cache, calls) -> dict:
         except llm.LLMError as exc:
             last = exc
             continue
-        if use_cache and backend.name != "demo":
+        if use_cache and backend.name != "demo" and (usable is None or usable(data)):
             cache.put("llm", k, data)
         return data
     raise last  # type: ignore[misc]
@@ -121,6 +126,24 @@ def _clean_people(raw: dict, people: List[dict]) -> List[dict]:
 
 
 MAX_CROWD = 200
+def _declined(raw: dict) -> bool:
+    return bool(raw.get("out_of_scope"))
+
+
+def _people_usable(people: List[dict]):
+    """An answer worth keeping: the model declined the plan, or spoke for at least half the people."""
+    need = max(1, len(people) // 2)
+    return lambda raw: _declined(raw) or len(_clean_people(raw, people)) >= need
+
+
+def _experts_usable(raw: dict) -> bool:
+    return _declined(raw) or any(isinstance(e, dict) and e.get("objections") for e in _list(raw.get("experts")))
+
+
+def _report_usable(raw: dict) -> bool:
+    return _declined(raw) or bool(_list(raw.get("tests")) or _list(raw.get("blockers")))
+
+
 BATCH = 10
 # Stop a crowd before it spends more than this many tokens (input plus output). A full crowd
 # of 100 uses roughly a quarter of it. See "Crowd mode" in the README for what this is worth
@@ -148,13 +171,13 @@ def _ask_crowd(backend, text, mode_card, facts, context, say_in, types, persons,
     def one(batch):
         prompt = prompts.crowd_prompt(text, mode_card, facts, context, panel.individuals_text(batch)) + say_in
         try:
-            return _ask(backend, prompts.SYSTEM, prompt, "crowd", use_cache, calls)
+            return _ask(backend, prompts.SYSTEM, prompt, "crowd", use_cache, calls, _people_usable(batch))
         except llm.LLMError as exc:  # one lost batch must not throw away the answers already paid for
             return {"failed": str(exc)}
 
     last_error = ""
     with ThreadPoolExecutor(max_workers=3) as pool:
-        f_experts = pool.submit(_ask, backend, prompts.SYSTEM, e_prompt, "experts", use_cache, calls) if e_prompt else None
+        f_experts = pool.submit(_ask, backend, prompts.SYSTEM, e_prompt, "experts", use_cache, calls, _experts_usable) if e_prompt else None
         for start in range(0, n_batches, 3):
             wave = batches[start : start + 3]
             if stop():
@@ -235,8 +258,10 @@ class Options:
     rival_price: what competitors charge each time, in the same money as price. folksay then
     shows, in code, how the two prices compare and who could afford each. No business is named.
 
-    kind: one of zone.KINDS ("eat", "gym"...): which sort of place the business is. With an area,
-    the count of similar places near it (OpenStreetMap, counts only) is shown on its own.
+    kind: one of zone.KINDS ("eat", "gym"...): which sort of place the business is. With an area
+    and use_osm, the count of similar places near it (OpenStreetMap, counts only) is shown on its
+    own. By itself it sends nothing to any map service. A count of zero is not shown: an empty map
+    is not an empty street.
 
     quick: the whole review in one model call: short answers, three problems, three tests. No
     specialists, improvements or disagreements. Not used with a crowd.
@@ -343,10 +368,11 @@ def _to_dollars(currency, price, rival_price, found, warnings, _):
 
 def _build_people(found, per_country, where, zone, monthly, warnings, _):
     """The figures of each country and the kinds of people built from them, with what the plan costs each."""
-    sheets, people = [], []
+    sheets, people, rest = [], [], []
     for c in found:
         sheet = worldbank.market_sheet(c)
-        group = panel.build_panel(sheet, per_country, where)
+        left: List[dict] = []
+        group = panel.build_panel(sheet, per_country, where, left)
         if sheet.get("incomplete"):
             warnings.append(_("Some World Bank figures for {country} did not arrive, so the panel is coarser than usual. Run the review again to get the full panel.").format(country=sheet["name"]))
         elif any(p["key"].endswith("-typical") for p in group):
@@ -354,13 +380,15 @@ def _build_people(found, per_country, where, zone, monthly, warnings, _):
         if zone or where != "all":
             warnings.append(_("The figures are for the whole of {country}, not for one city or area. A large city is usually richer and more connected than the national average.").format(country=sheet["name"]))
         panel.reach(group, sheet, monthly)
+        panel.reach(left, sheet, monthly)  # not asked, but still counted among who can pay
         sheets.append(sheet)
         people.extend(group)
+        rest.extend(left)
     for i, p in enumerate(people, 1):
         p["id"] = f"P{i}"
         if len(found) > 1:
             p["short"] = f"{p['short']} in {p['country']}"
-    return sheets, people
+    return sheets, people, rest
 
 
 def _market_text(sheets, people, price, times, rival_price, local) -> str:
@@ -391,7 +419,11 @@ def _count_area(use_osm, geo, kind, warnings, emit, _):
     similar = None
     if kind and counts:
         label = zone_mod.KINDS[kind]
-        similar = {"kind": kind, "label": label, "count": counts["counts"].get(label), "radius_m": counts["radius_m"]}
+        found = counts["counts"].get(label)
+        # nothing mapped is not nothing there: a zero is left out, so the report still says that
+        # competition was not looked at instead of printing "0 counted"
+        if found:
+            similar = {"kind": kind, "label": label, "count": found, "radius_m": counts["radius_m"]}
     return counts, similar
 
 
@@ -448,12 +480,18 @@ def _clean_report(raw: dict) -> dict:
         b["basis"] = "data" if b["basis"] == "data" else "assumption"
         b["kind"] = b["kind"] if b["kind"] in prompts.BLOCKER_KINDS else ""
     # what the sentence simply did not say is a question to answer, and goes after the real problems
-    blockers.sort(key=lambda b: b["kind"] == "not_stated")
+    order = sorted(range(len(blockers)), key=lambda i: blockers[i]["kind"] == "not_stated")
+    blockers = [blockers[i] for i in order]
+    # the model numbered the problems in its own order: follow each one to where it now stands
+    moved = {was + 1: now + 1 for now, was in enumerate(order)}
     improvements = []
     for d in _list(raw.get("improvements"))[:6]:
         if isinstance(d, dict):
             fb = d.get("for_blocker")
-            improvements.append({"for_blocker": fb if isinstance(fb, int) and not isinstance(fb, bool) else None, "change": _clip(d.get("change"), 400)})
+            if isinstance(fb, str) and fb.strip().isdigit():
+                fb = int(fb)
+            fb = moved.get(fb) if isinstance(fb, int) and not isinstance(fb, bool) else None
+            improvements.append({"for_blocker": fb, "change": _clip(d.get("change"), 400)})
     return {
         "most_interested": strings("most_interested"),
         "least_interested": strings("least_interested"),
@@ -483,7 +521,7 @@ def review(text: str, options: Optional[Options] = None, **changes) -> dict:
     use_cache, where = o.use_cache, o.where
     price, times, rival_price = _prices(o)
     kind = o.kind if o.kind in zone_mod.KINDS else None
-    use_osm = o.use_osm or bool(kind)  # asking for the count of similar places is asking for the count
+    use_osm = o.use_osm  # naming the kind of business sends nothing anywhere by itself: the count must be asked for
 
     # 1. where: the area on the map (only if asked) and the countries
     zone = _clip(o.zone, 200)
@@ -500,16 +538,16 @@ def review(text: str, options: Optional[Options] = None, **changes) -> dict:
         panel_size = panel.MAX_DETAILED  # single people are drawn from the finest split
     size = max(4, min(int(panel_size), panel.MAX_DETAILED))
     local, price, rival_price = _to_dollars(o.currency, price, rival_price, found, warnings, _)
-    sheets, people = _build_people(found, max(4, size // len(found)), where, zone, price * times if price else None, warnings, _)
+    sheets, people, rest = _build_people(found, max(4, size // len(found)), where, zone, price * times if price else None, warnings, _)
     market = _market_text(sheets, people, price, times, rival_price, local)
     markets_public = [
         {"name": s["name"], "iso3": s["iso3"], "source": s["source"], "facts": panel.sheet_lines(s),
          "figures_missing": s.get("missing", []), "incomplete": bool(s.get("incomplete"))} for s in sheets
     ]
-    reach = panel.reach_summary(people, price, times)
+    reach = panel.reach_summary(people, price, times, rest)
     if reach is not None:
         reach["local"] = local
-        reach["rival"] = panel.rival_summary(people, price, rival_price, times)
+        reach["rival"] = panel.rival_summary(people, price, rival_price, times, rest)
     emit("market", {"markets": markets_public, "people": people, "reach": reach})
 
     # 3. what it is up against: counts near the area and what the owner said
@@ -557,10 +595,11 @@ def review(text: str, options: Optional[Options] = None, **changes) -> dict:
         with ThreadPoolExecutor(max_workers=2) as pool:
             if quick:
                 q_prompt = prompts.quick_prompt(text, mode_card, market, context) + say_in
-                f_people = pool.submit(_ask, backend, prompts.SYSTEM, q_prompt, "quick", use_cache, calls)
+                f_people = pool.submit(_ask, backend, prompts.SYSTEM, q_prompt, "quick", use_cache, calls,
+                                       lambda raw: _people_usable(people)(raw) and _report_usable(raw))
             else:
-                f_people = pool.submit(_ask, backend, prompts.SYSTEM, p_prompt, "people", use_cache, calls)
-            f_experts = pool.submit(_ask, backend, prompts.SYSTEM, e_prompt, "experts", use_cache, calls) if experts else None
+                f_people = pool.submit(_ask, backend, prompts.SYSTEM, p_prompt, "people", use_cache, calls, _people_usable(people))
+            f_experts = pool.submit(_ask, backend, prompts.SYSTEM, e_prompt, "experts", use_cache, calls, _experts_usable) if experts else None
             raw_people = f_people.result()
             raw_experts = f_experts.result() if f_experts else {}
         voices = _clean_people(raw_people, people)
@@ -600,7 +639,7 @@ def review(text: str, options: Optional[Options] = None, **changes) -> dict:
                     {"point": o["point"], **({"evidence": o["evidence"]} if o["basis"] == "data" else {})} for o in e["objections"]]}
                 for e in expert_list], "advocate": advocate or {}}
         s_prompt = prompts.synthesis_prompt(text, mode_card, market, context, {"people": said}, spec) + say_in
-        raw = _ask(backend, prompts.SYSTEM, s_prompt, "synthesis", use_cache, calls)
+        raw = _ask(backend, prompts.SYSTEM, s_prompt, "synthesis", use_cache, calls, _report_usable)
     report = _clean_report(raw)
     emit("report", report)
 

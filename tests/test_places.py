@@ -72,9 +72,13 @@ def test_count_server_is_picked_by_continent(monkeypatch):
 
 def test_kind_counts_places_like_yours(backend, monkeypatch, tmp_path):
     fake_osm = zone._polite_request  # the offline fixture
-    result = rv.review("Lunches in Testland", zone="Old Town", kind="eat", backend=backend, use_cache=False)
-    assert result["similar"] == {"kind": "eat", "label": "places to eat or drink", "count": 0, "radius_m": zone.RADIUS_M}
-    gyms = rv.review("A gym in Testland", zone="Old Town", kind="gym", backend=backend, use_cache=False)
+    result = rv.review("Lunches in Testland", zone="Old Town", kind="eat", use_osm=True, backend=backend, use_cache=False)
+    # nothing mapped is not nothing there: no "0 counted" line, and the report still says competition was not looked at
+    assert result["similar"] is None and "0 places to eat" not in report.to_markdown(result)
+    assert any("Competition was not looked at" in w for w in result["warnings"])
+    people_prompt = next(p for tag, _, p in backend.seen if tag == "people")
+    assert "places to eat or drink: 0" not in people_prompt and "not mapped rather than absent" in people_prompt
+    gyms = rv.review("A gym in Testland", zone="Old Town", kind="gym", use_osm=True, backend=backend, use_cache=False)
     assert gyms["similar"]["count"] == 18
     md = report.to_markdown(gyms)
     assert "18 gyms and sports counted within 800 m" in md and "treat it as a minimum" in md
@@ -88,6 +92,15 @@ def test_kind_counts_places_like_yours(backend, monkeypatch, tmp_path):
 
     monkeypatch.setattr(zone, "_polite_request", busy)
     monkeypatch.setenv("FOLKSAY_CACHE_DIR", str(tmp_path / "empty"))  # no count kept from before
-    soft = rv.review("A cafe in Testland", zone="Old Town", kind="eat", backend=backend, use_cache=False)
+    soft = rv.review("A cafe in Testland", zone="Old Town", kind="eat", use_osm=True, backend=backend, use_cache=False)
     assert soft["similar"] is None and any("without area counts" in w for w in soft["warnings"]) and soft["report"]["blockers"]
     assert rv.review("A cafe in Testland", kind="nonsense", backend=backend, use_cache=False)["similar"] is None
+
+
+def test_kind_alone_sends_nothing_to_a_map_service(backend, monkeypatch):
+    def no_map(req, timeout):
+        raise AssertionError("the area was sent to a map service without being asked: " + req.full_url)
+
+    monkeypatch.setattr(zone, "_polite_request", no_map)
+    result = rv.review("A gym in Testland", zone="Old Town", kind="gym", backend=backend, use_cache=False)
+    assert result["similar"] is None and result["counts"] is None

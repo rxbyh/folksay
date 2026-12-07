@@ -248,3 +248,15 @@ def test_figures_still_arrive_when_the_single_request_is_refused():
 
     sheet = worldbank.market_sheet(TESTLAND, old_way_only)
     assert not sheet["missing"] and "incomplete" not in sheet
+
+
+def test_a_smaller_panel_does_not_credit_the_missing_people_to_the_rest(backend):
+    full = rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6, times=8)
+    small = rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6, times=8, panel_size=6)
+    assert len(small["people"]) == 6 < len(full["people"])
+    # the people types left out of the panel are not asked, but they are still counted
+    assert small["reach"]["adults"] == full["reach"]["adults"] == 37_500_000
+    assert [b["adults"] for b in small["reach"]["bands"]] == [b["adults"] for b in full["reach"]["bands"]]
+    by_key = {p["key"]: p for p in full["people"]}
+    assert all(p["adults"] == by_key[p["key"]]["adults"] and p["weight"] == by_key[p["key"]]["weight"] for p in small["people"])
+    assert sum(p["weight"] for p in small["people"]) < 0.95

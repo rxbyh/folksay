@@ -541,7 +541,7 @@
     if (pending) { req = Object.assign({}, pending, { country: value }); pending = null; }
     else {
       req = { text: value, mode, lang, zone: $("zone").value, competitors: $("competitors").value, detailed: $("detailed").checked, where: $("where").value, crowd: $("crowd").checked, effort: $("effort").value, depth: $("depth").value, price: $("price").value.trim(), times: $("times").value.trim(), rival_price: $("rival").value.trim(), currency: $("currency").value, kind: $("kind").value,
-        osm: $("osm").checked || !!$("kind").value, map: $("usemap").checked || $("osm").checked || !!$("kind").value,
+        osm: $("osm").checked, map: $("usemap").checked || $("osm").checked,
               detailLabel: T(DETAIL[mode] || "Detail") };
     }
     $("more").open = false;
@@ -551,7 +551,11 @@
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
   });
   text.addEventListener("input", () => { text.style.height = "auto"; text.style.height = text.scrollHeight + "px"; });
-  $("osm").addEventListener("change", () => { if ($("osm").checked) $("usemap").checked = true; });
+  // Nothing goes to a map service unless its box is ticked. The kind of business only matters to the
+  // count, so it can be chosen only while the count is on, and is cleared when the count is turned off.
+  const syncKind = () => { const on = $("osm").checked; $("kind").disabled = !on; if (!on) $("kind").value = ""; };
+  $("osm").addEventListener("change", () => { if ($("osm").checked) $("usemap").checked = true; syncKind(); });
+  syncKind();
   // the area panel floats above the box, so opening it never moves where you type
   document.addEventListener("click", (e) => { if ($("more").open && !$("more").contains(e.target)) $("more").open = false; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("more").open = false; });

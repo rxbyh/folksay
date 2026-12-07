@@ -58,7 +58,7 @@ def _kwargs(a) -> dict:
         print("folksay: quick review (one request to the AI), the default. For specialists and suggested changes "
               "add --depth full, or choose once with `folksay setup`.", file=sys.stderr)
     return dict(
-        mode=a.mode, countries=a.country, zone=a.zone, competitors=a.competitors, use_osm=a.osm, use_map=a.map,
+        mode=a.mode, countries=a.country, zone=a.zone, competitors=a.competitors, use_osm=a.osm or bool(a.kind), use_map=a.map,  # --kind turns --osm on, as its help says
         experts=depth == "full", quick=depth == "quick", price=a.price, times=a.times, currency=a.currency, rival_price=a.rival_price, kind=a.kind, backend=llm.pick_backend(a.backend, a.model, a.effort), use_cache=not a.no_cache,
         lang=a.lang, panel_size=a.people, where=a.where, crowd=a.crowd, token_budget=a.max_tokens,
     )

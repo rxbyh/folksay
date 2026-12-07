@@ -133,7 +133,7 @@ def test_report_leads_with_reach_and_tests_and_gives_boxes_to_tick(backend):
     for text, a, b, c in ((md, "## Who could afford it", "## Three tests for this week", "## What can stop it"),
                           (html, "Who could afford it</h2>", "Three tests for this week</h2>", "What can stop it</h2>")):
         assert 0 < text.index(a) < text.index(b) < text.index(c)
-    assert "about 7.3 million adults" in md and "US$48 a month" in md and "☐" in md
+    assert "about 7.5 million adults" in md and "US$48 a month" in md and "☐" in md
     assert html.count("class='tally'") == 3 and "not a forecast" in html
     es = report.to_markdown(rv.review("Lunches in Testland", backend=backend, use_cache=False, price=6, lang="es"))
     assert "## Quién podría pagarlo" in es and "Adultos: cerca de" in es

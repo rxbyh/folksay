@@ -228,3 +228,38 @@ def test_options_can_be_given_whole_or_by_name(backend):
     assert whole["reach"] == by_name["reach"] and whole["depth"] == by_name["depth"] == "quick"
     with pytest.raises(TypeError):
         rv.review("Lunches for offices in Testland", backend=backend, colour="red")
+
+
+def test_an_answer_that_says_nothing_is_not_kept_in_the_cache():
+    class Flaky(ScriptedBackend):
+        name = "scripted-flaky"
+
+    empty = Flaky({"quick": {"understood": "x"}})
+    with pytest.raises(llm.LLMError):
+        rv.review("Lunches in Testland", backend=empty, quick=True)
+    good = Flaky()
+    result = rv.review("Lunches in Testland", backend=good, quick=True)  # same question, same cache key
+    assert len(good.seen) == 1 and result["usage"]["cached_calls"] == 0 and result["people"]
+    again = rv.review("Lunches in Testland", backend=good, quick=True)
+    assert len(good.seen) == 1 and again["usage"]["cached_calls"] == 1
+
+
+def test_improvements_follow_their_problem_when_problems_are_reordered():
+    class Tagged(ScriptedBackend):
+        def complete(self, system, prompt, tag=""):
+            text, usage = super().complete(system, prompt, tag)
+            if tag == "synthesis":
+                data = json.loads(text)
+                for n, (b, kind) in enumerate(zip(data["blockers"], ("not_stated", "structure", "money")), 1):
+                    b["kind"], b["title"] = kind, f"problem {n}"
+                data["improvements"] = [{"for_blocker": 1, "change": "for one"}, {"for_blocker": "2", "change": "for two"},
+                                        {"for_blocker": 9, "change": "for none"}]
+                text = json.dumps(data)
+            return text, usage
+
+    rep = rv.review("Healthy lunches for offices", countries=["Testland"], backend=Tagged(), use_cache=False)["report"]
+    titles = [b["title"] for b in rep["blockers"]]
+    assert titles[-1] == "problem 1"  # the question goes last
+    by_change = {i["change"]: i["for_blocker"] for i in rep["improvements"]}
+    assert titles[by_change["for one"] - 1] == "problem 1" and titles[by_change["for two"] - 1] == "problem 2"
+    assert by_change["for none"] is None

@@ -28,7 +28,8 @@
   }
   const val = (fig, k) => (fig[k] ? fig[k].value : null);
 
-  function buildPanel(fig, where) {
+  // rest: an array that receives the types left out of the panel, so head counts can still include them
+  function buildPanel(fig, where, rest) {
     const f = (k) => val(fig, k);
     const work = f("age_15_64_pct"), old = f("age_65_up_pct");
     const ages = work == null || old == null ? [["adult", 1]] : [["working", work / (work + old)], ["senior", old / (work + old)]];
@@ -52,9 +53,14 @@
     }
     const floor = scope !== "all" ? MIN_WEIGHT / 5 : MIN_WEIGHT;
     const kept = people.filter((p) => p.weight >= floor);
-    people = (kept.length ? kept : people).map((p, i) => [p, i]).sort((a, b) => b[0].weight - a[0].weight || a[1] - b[1]).map((x) => x[0]).slice(0, MAX_TYPES);
-    const total = people.reduce((s, p) => s + p.weight, 0);
-    people.forEach((p) => { p.weight = pyRound(p.weight / total, 3); if (scope !== "all") p.scope = scope; });
+    let left = kept.length ? people.filter((p) => p.weight < floor) : [];
+    const sorted = (kept.length ? kept : people).map((p, i) => [p, i]).sort((a, b) => b[0].weight - a[0].weight || a[1] - b[1]).map((x) => x[0]);
+    people = sorted.slice(0, MAX_TYPES);
+    left = sorted.slice(MAX_TYPES).concat(left);
+    // the real share, not rescaled to add up to 1: the types left out must not be credited to the others
+    const within = places.reduce((t, x) => t + x[2], 0) || 1;  // 1 for the whole country, else that half's share
+    people.concat(left).forEach((p) => { p.weight = pyRound(p.weight / within, 3); if (scope !== "all") p.scope = scope; });
+    if (rest) left.forEach((p) => rest.push(p));
     return people;
   }
 
@@ -72,18 +78,20 @@
     });
   }
 
-  function summary(people, price, times) {
+  function summary(asked, price, times, rest) {
+    const people = asked.concat(rest || []);
     if (!people.some((p) => p.adults)) return null;
     const out = { price_usd: price || null, times_per_month: price ? times : null, monthly_cost_usd: price ? pyRound(price * times, 2) : null,
                   adults: people.reduce((s, p) => s + (p.adults || 0), 0), bands: null };
     if (price && people.some((p) => p.band)) {
       out.bands = BANDS.map(([b, lo, hi]) => ({ band: b, from_pct: lo, to_pct: hi,
-        adults: people.filter((p) => p.band === b).reduce((s, p) => s + (p.adults || 0), 0), types: people.filter((p) => p.band === b).length }));
+        adults: people.filter((p) => p.band === b).reduce((s, p) => s + (p.adults || 0), 0), types: asked.filter((p) => p.band === b).length }));
     }
     return out;
   }
 
-  function rival(people, price, rivalPrice, times) {
+  function rival(people, price, rivalPrice, times, rest) {
+    people = people.concat(rest || []);
     if (!rivalPrice) return null;
     const out = { price_usd: rivalPrice, monthly_cost_usd: pyRound(rivalPrice * times, 2), difference_pct: price ? pyRound(100 * (price - rivalPrice) / rivalPrice) : null, bands: null };
     const counted = people.filter((p) => p.adults && p.monthly_income_usd);
@@ -258,9 +266,11 @@
     const cash = (usd) => { const v = usd * per; return code ? nf(v, v >= 100 ? 0 : 2) + " " + code : "US$" + nf(v, v >= 100 ? 0 : 2); };
     if (price) price /= per;
     if (other) other /= per;
-    const people = buildPanel(fig, $("where").value);
+    const rest = [];
+    const people = buildPanel(fig, $("where").value, rest);
     reach(people, fig, price ? price * times : null);
-    const sum = summary(people, price, times);
+    reach(rest, fig, price ? price * times : null);
+    const sum = summary(people, price, times, rest);
     if (!sum) { out.appendChild(el("p", "error", T("The World Bank has too few figures for this country to count its adults."))); return; }
     const box = out.appendChild(el("div", "reach"));
     const title = box.appendChild(el("h2", null, T("Who could afford it")));
@@ -298,7 +308,7 @@
     if (!people.some((x) => x.monthly_income_usd && !x.key.endsWith("-typical")) && people.some((x) => x.monthly_income_usd)) {
       fold.appendChild(el("p", "note", T("The World Bank has no income split for {country}, so everyone on the panel has the same average income.", { country: name })));
     }
-    const rv = rival(people, price, other, times);
+    const rv = rival(people, price, other, times, rest);
     if (rv) {
       const d = rv.difference_pct;
       const text = d == null ? "Others charge about {rival}." : Math.abs(d) < 5 ? "Others charge about {rival}, about the same as you."

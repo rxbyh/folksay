@@ -39,7 +39,7 @@ Nothing that trades cost for quality is decided for you. Each has a default, sho
 | Which Claude model | Sonnet | `folksay setup`, `--model haiku` |
 | How much it thinks before answering (Claude Code only) | Claude Code's own setting | `folksay setup`, `--effort low`, `medium` or `high`, the page |
 | How many kinds of people | 12 | `--people N`; the page offers 12 or 20 |
-| Specialists | on | `--no-experts` |
+| Specialists | off, because the default depth is `quick` | `--depth full`, `folksay setup`, the page |
 | Crowd of individual people | off | `--crowd`, the page |
 
 On current Claude models thinking cannot be switched off outright; the effort level is the control Claude Code offers, and `low` is the cheapest. We have not measured how much it saves or what it does to the answers, which is why the default leaves it alone.

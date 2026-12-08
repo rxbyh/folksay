@@ -10,15 +10,17 @@ What each person says, the three problems and the three tests are written by the
 
 1. The idea is presented as some unrelated company's plan, so the model has nobody to please.
 2. Judge first, suggest later.
-3. Every objection quotes the plan and cites a figure from the market sheet, or is marked as an assumption.
+3. Every answer cites a figure from the market sheet or is marked as an assumption. The model decides which, and folksay does not check the figure it cites. In a full review each specialist's objection also quotes the part of the plan it is about.
 4. The people panel and the specialists never see each other's answers. (The people themselves are written in one call, so their answers are not independent of each other.)
-5. One advocate argues the best honest case, so a good idea is not killed by habit.
+5. In a full review, one advocate argues the best honest case, so a good idea is not killed by habit.
+
+Points 4 and 5 need the specialists, so they apply only at `--depth full`. The default quick review is one model call with no specialists and no advocate.
 
 People types are described by figures, never by character traits attributed to a nationality. The model is told that a stance must follow from a person's figures, not from a wish for variety.
 
 ## One pass, no staged debate
 
-Each person answers alone, in a single pass. The page shows them one after another, but nobody is "talking" to anybody: folksay does not stage a debate that did not happen.
+All the people are written in one model call, in a single pass. The page shows them one after another, but nobody is "talking" to anybody: folksay does not stage a debate that did not happen.
 
 ## The text you type is treated as data
 

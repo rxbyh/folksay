@@ -199,7 +199,7 @@
   "How much the AI thinks before answering": "مقدار تفكير الذكاء الاصطناعي قبل الإجابة",
   "Quick: faster, uses less of your plan, may be shallower": "سريع: أسرع ويستهلك أقل من اشتراكك، وقد تكون الإجابات أقل عمقًا",
   "Careful: slower, uses more of your plan": "متأنٍ: أبطأ ويستهلك أكثر من اشتراكك",
-  "Ask a crowd of 100 individual people (experimental: slower, and uses about 3 times as much of your plan)": "اسأل جمهورًا افتراضيًا من 100 فرد (تجريبي: أبطأ ويستهلك نحو 3 أضعاف من اشتراكك)",
+  "Ask a crowd of 100 individual people (experimental: slower, and uses about 8 times as much of your plan as a quick review)": "اسأل جمهورًا افتراضيًا من 100 فرد (تجريبي: أبطأ ويستهلك من اشتراكك نحو 8 أضعاف ما تستهلكه المراجعة السريعة)",
   "A simulated crowd of {n} individual people, asked ten at a time. Each card is one kind of person: how its people answered, and one of their answers. An experiment, not a survey.": "جمهور افتراضي عدده {n}، سُئلوا عشرة في كل مرة. كل بطاقة تمثل فئة من الناس: كيف أجاب أفرادها، وواحدة من إجاباتهم. هذه تجربة وليست استطلاعًا.",
   "Your area and other options (optional)": "منطقتك وخيارات أخرى (اختياري)",
   "Normal (your saved choice)": "عادي (اختيارك المحفوظ)",

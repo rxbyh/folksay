@@ -16,7 +16,7 @@ If folksay described people in your country in a way that does not match reality
 ## Four things you can add without touching the engine
 
 - **A language.** Copy `folksay/lang/es.json`, translate the values (keep the English keys and anything inside `{braces}`), and save it as the language code, for example `pt.json`. Set `dir` to `rtl` for right-to-left scripts. The tests check that no text is missing.
-- **A correction to a translation.** Edit the value in the language file. Native speakers are especially welcome for Chinese, Hindi and Arabic, which were translated with an AI model.
+- **A correction to a translation.** Edit the value in the language file. Native speakers are especially welcome: Spanish, Chinese, Hindi and Arabic were all translated with an AI model.
 - **A specialist.** Each file in `folksay/critics` is a few lines: an id, a name and what that specialist looks for.
 - **A mode.** Each file in `folksay/modes` says what the panel reacts to. `price.md` is a short example.
 

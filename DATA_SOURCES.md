@@ -20,8 +20,11 @@ folksay uses only public, aggregate data. It uses no personal data, scrapes no w
 | Income share held by each 20% of the population | `SI.DST.FRST.20`, `SI.DST.02ND.20`, `SI.DST.03RD.20`, `SI.DST.04TH.20`, `SI.DST.05TH.20` |
 | Individuals using the Internet (% of population) | `IT.NET.USER.ZS` |
 | Account ownership (% of adults; all, poorest 40%, richest 60%) | `FX.OWN.TOTL.ZS`, `FX.OWN.TOTL.40.ZS`, `FX.OWN.TOTL.60.ZS` |
+| Official exchange rate (local currency per US$, average of the year) | `PA.NUS.FCRF` |
 
 Licence check, 5 December 2026: the World Bank metadata for these indicators (`api.worldbank.org/v2/sources/2/series/<code>/metadata`) gives `License_Type: CC BY-4.0` for the six that were checked, one per group: `SP.POP.TOTL`, `SP.URB.TOTL.IN.ZS`, `NY.GNP.PCAP.CD`, `SI.DST.FRST.20`, `IT.NET.USER.ZS` and `FX.OWN.TOTL.ZS`, including the ones compiled from third parties. Check again before adding an indicator.
+
+The exchange rate (`PA.NUS.FCRF`) is used only to turn a price you give in local money into US dollars. The World Bank compiles it from the International Monetary Fund's International Financial Statistics. Its licence line was not among the six checked above, so it is still to be confirmed. folksay shows the single yearly value it used, with its year.
 
 Some World Bank indicators are compiled from third parties: internet use comes from the International Telecommunication Union, account ownership from the Global Findex Database, and income shares from the Poverty and Inequality Platform. folksay shows single values from them with attribution and does not redistribute the series. Before adding an indicator, check its licence on its World Bank metadata page. If you plan to redistribute figures yourself, check each indicator's licence first.
 

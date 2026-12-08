@@ -89,7 +89,7 @@ def main(argv=None) -> int:
         argv = argv[1:]
     p = argparse.ArgumentParser(
         prog="folksay" if cmd == "review" else f"folksay {cmd}",
-        description="A panel of everyday people, built from public data, tells you what they think of your business idea.",
+        description="A simulated panel of everyday people, built from public data, reacts to your business idea.",
         epilog="Other commands: folksay web (chat interface) · folksay compare \"version A\" \"version B\" · "
                "folksay setup (choose the model)",
     )

@@ -8,11 +8,11 @@ All three use invented ideas, in `tools/checks_cases.json`. No real business is 
 
 | Check | State | Result |
 | --- | --- | --- |
-| 1. Price | 23 of 60 reviews done | No verdict yet. So far the share saying yes never rose with the price in 2 of 4 ideas |
+| 1. Price | 23 of 60 reviews done | No verdict yet. So far the share saying yes never rose with the price in 2 of the 5 ideas with results. In the other 3 it rose at least once (one of them has a price missing) |
 | 2. Planted flaw | 7 of 12 ideas done | No verdict yet, and a pass is out of reach in practice: both named the flaw in 7 of 7, with no false alarm |
 | 3. Country | 46 of 48 runs done | **Did not pass.** folksay 5 of 6, the direct question 6 of 6. The two missing runs cannot change it |
 
-**What this says.** Given the country figures, the model reads them: it names a planted flaw every time and talks about price where incomes are low. But it does so just as well when asked one direct question with the same figures as when it writes a whole review. In these runs a review used about 12,000 tokens and 45 seconds, the direct question about 1,900 tokens and 6 seconds. What folksay adds here is the figures and the table of who can afford it, which are worked out in code. The longer review did not add to that.
+**What this says.** Given the country figures, the model uses them where the signal is plain: it names a planted flaw every time and talks about price where incomes are low. It follows a rising price less reliably: in three of five ideas the share saying yes went up at some step as the price went up. And what it does well, it does just as well when asked one direct question with the same figures as when it writes a whole review. In these runs a review used about 12,000 tokens and 45 seconds, the direct question about 1,900 tokens and 6 seconds. What folksay adds here is the figures and the table of who can afford it, which are worked out in code. The longer review did not add to that.
 
 Details:
 

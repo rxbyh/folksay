@@ -199,7 +199,7 @@
   "How much the AI thinks before answering": "जवाब देने से पहले AI कितना सोचे",
   "Quick: faster, uses less of your plan, may be shallower": "तेज़: जल्दी, आपके प्लान का कम इस्तेमाल, जवाब कम गहरे हो सकते हैं",
   "Careful: slower, uses more of your plan": "ध्यान से: धीमा, आपके प्लान का ज़्यादा इस्तेमाल",
-  "Ask a crowd of 100 individual people (experimental: slower, and uses about 3 times as much of your plan)": "100 अलग-अलग काल्पनिक लोगों से पूछें (प्रायोगिक: ज़्यादा समय लगता है और आपके प्लान का लगभग 3 गुना इस्तेमाल होता है)",
+  "Ask a crowd of 100 individual people (experimental: slower, and uses about 8 times as much of your plan as a quick review)": "100 अलग-अलग काल्पनिक लोगों से पूछें (प्रायोगिक: ज़्यादा समय लगता है और आपके प्लान का, तेज़ समीक्षा के मुक़ाबले, लगभग 8 गुना इस्तेमाल होता है)",
   "A simulated crowd of {n} individual people, asked ten at a time. Each card is one kind of person: how its people answered, and one of their answers. An experiment, not a survey.": "{n} अलग-अलग लोगों की एक काल्पनिक भीड़, जिनसे दस-दस करके पूछा गया। हर कार्ड एक तरह के लोगों का है: उन्होंने कैसे जवाब दिया, और उनका एक जवाब। यह एक प्रयोग है, सर्वे नहीं।",
   "Your area and other options (optional)": "आपका इलाका और दूसरे विकल्प (वैकल्पिक)",
   "Normal (your saved choice)": "सामान्य (आपकी सेव की हुई पसंद)",

@@ -199,7 +199,7 @@
   "How much the AI thinks before answering": "AI 回答前思考多少",
   "Quick: faster, uses less of your plan, may be shallower": "快速：更快，消耗套餐更少，回答可能较浅",
   "Careful: slower, uses more of your plan": "仔细：更慢，消耗套餐更多",
-  "Ask a crowd of 100 individual people (experimental: slower, and uses about 3 times as much of your plan)": "问 100 个模拟的人（实验性：更慢，消耗的套餐额度约为 3 倍）",
+  "Ask a crowd of 100 individual people (experimental: slower, and uses about 8 times as much of your plan as a quick review)": "问 100 个模拟的人（实验性：更慢，消耗的套餐额度约为快速评审的 8 倍）",
   "A simulated crowd of {n} individual people, asked ten at a time. Each card is one kind of person: how its people answered, and one of their answers. An experiment, not a survey.": "{n} 个模拟的人，每次问十个。每张卡片代表一类人：这类人怎么回答，以及其中一个回答。这是实验，不是调查。",
   "Your area and other options (optional)": "你的地区和其他选项（可选）",
   "Normal (your saved choice)": "正常（按你保存的选择）",
